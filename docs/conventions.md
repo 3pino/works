@@ -19,6 +19,11 @@
 - `package.json` の `icons` に、タグで固定して書く:
 
   ```json
-  "icons": "npx --yes github:3pino/works#v0.5.0 --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
+  "icons": "npx --yes -p github:3pino/works#v0.6.0 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
   ```
+
+## ツールの呼び方
+
+- `works` のタグで固定する。`npx --yes -p github:3pino/works#<タグ> <コマンド>`（コマンド: `make-app-icons`・`check-docs`）
+- シェルスクリプト（`release-latest-json.sh`・`retry-transient.sh`）は、`curl` で同じタグから取って `bash` で動かす
 
