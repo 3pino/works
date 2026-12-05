@@ -94,7 +94,7 @@ function main() {
   const { values } = parseArgs({ options: { hue: { type: 'string' } } });
   const hue = Number(values.hue);
   if (values.hue === undefined || !Number.isFinite(hue) || hue < 0 || hue >= 360) {
-    console.error('--hue 0〜359 を指定してください（画面の --hue と同じ値）');
+    console.error('Error: hue must be a finite number between 0 and 360 (excluding 360).');
     process.exit(1);
   }
   const inner = innerOf(readFileSync(findIcon('.'), 'utf8'));

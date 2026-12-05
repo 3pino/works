@@ -13,6 +13,3 @@
   "icons": "npx --yes github:3pino/works#v0.5.0 --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
   ```
 
-## これから
-
-- `bump-version.sh`・`check-typos.sh`: offsave にだけある。ほかのアプリにも要るか
