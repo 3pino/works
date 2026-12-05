@@ -17,6 +17,10 @@
 - [@3pino/app-kit-web](https://github.com/3pino/app-kit-web)
 - [@3pino/viewer-kit-web](https://github.com/3pino/viewer-kit-web)
 
+## 共通の Tauri プラグイン（Rust・Kotlin）
+
+- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): Android で APK を取ってインストーラーを開く `apk-updater`（disnans・fixplor・offsave）
+
 ## 文書
 
 - [docs/packages.md](docs/packages.md): 共通パッケージの早見表と、どこに置くか

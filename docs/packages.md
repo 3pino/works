@@ -62,3 +62,18 @@ graph LR
 - 開発中は隣のリポジトリを `file:` で指してよいが、公開のときは**タグの版**に戻す
 - 変えたらバージョンを上げて `git tag vX.Y.Z`
 
+## Tauri のプラグイン（Rust・Kotlin）
+
+上の npm パッケージとは別に、Tauri のプラグインは [`3pino/tauri-kit`](https://github.com/3pino/tauri-kit) に置く。
+
+| クレート | 役目 |
+| --- | --- |
+| `tauri-plugin-apk-updater` | Android で、GitHub Releases の APK を取って、インストーラーを開く |
+
+- crates.io には出さない。`Cargo.toml` に **git の依存（タグ指定）**で書く: `{ git = "https://github.com/3pino/tauri-kit", tag = "vX.Y.Z" }`
+- `apk-updater` は、`tauri.conf.json` の `plugins.apk-updater.repo`（`owner/name`）に、リリースを置くリポジトリを書く。APK の取得と最新のリリースの確認は、そのリポジトリだけを許す
+- JS 側からは `plugin:apk-updater|…` で呼ぶ。権限は `apk-updater:default`
+- Kotlin の試験は、取り込むアプリの Android プロジェクトで `./gradlew :tauri-plugin-apk-updater:testDebugUnitTest`
+- 1 つのアプリにしか要らない Android の処理（例: disnans の MediaStore の保存）は、共通にせず、アプリの `plugins/` に置く
+- 変えたらバージョンを上げて `git tag vX.Y.Z`。取り込む側は、`Cargo.toml` の `tag` を上げて、`cargo update -p <クレート名>` で `Cargo.lock` を直す
+
