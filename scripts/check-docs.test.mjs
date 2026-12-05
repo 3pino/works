@@ -126,30 +126,16 @@ test('check: without docs/README.md the index check is skipped', () => {
   assert.equal(r.warnings.filter((w) => w.message.includes('not listed')).length, 0);
 });
 
-test('check: "端末" is a warning in docs/ and README.md only', () => {
-  const r = repo({
-    'README.md': 'a\n端末の話\n',
-    'docs/x.md': '\n\n端末\n',
-    'crates/y/README.md': '端末\n',
-  });
-  assert.deepEqual(
-    r.warnings.filter((w) => w.message.includes('端末')).map((w) => [w.file, w.line]),
-    [
-      ['docs/x.md', 3],
-      ['README.md', 2],
-    ],
-  );
-});
-
 test('exit code: 1 with errors, 0 with only warnings; report is "file:line:"', () => {
   const r = repo({
-    'docs/a.md': '[t](nope.md)\n端末\n',
+    'docs/a.md': '[t](nope.md)\n',
+    'docs/b.md': '# b\n',
     'docs/README.md': '- [A](a.md)\n',
   });
   assert.equal(exitCode(r), 1);
   const text = formatReport(r);
   assert.match(text, /^docs\/a\.md:1: link target does not exist: nope\.md$/m);
-  assert.match(text, /^docs\/a\.md:2: warning: contains "端末"/m);
+  assert.match(text, /^docs\/b\.md:1: warning: not listed in docs\/README\.md$/m);
   assert.match(text, /1 errors, 1 warnings/);
 });
 

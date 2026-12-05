@@ -6,8 +6,8 @@
 // (1) Relative links in tracked *.md files point to existing files or directories (error)
 // (2) `#anchor`s exist as headings in the target md (GitHub-style slugs) (error)
 // (3) docs/*.md files missing from the index docs/README.md (warning; skipped if docs/README.md does not exist)
-// (4) The word TERM below appears in docs/ or README.md (warning)
-// (5) Exit code: 1 if there is any (1) or (2) violation; 0 if only warnings.
+// (4) Exit code: 1 if there is any (1) or (2) violation; 0 if only warnings.
+// Wording rules (e.g. "端末") are checked by check-typos.
 //
 // Fenced code blocks (``` / ~~~) and inline code (`...`) are ignored.
 import { execFileSync } from 'node:child_process';
@@ -16,8 +16,6 @@ import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const INDEX = 'docs/README.md';
-/** Wording rule: use "デバイス", not "端末", in user-facing docs. */
-export const TERM = '端末';
 
 /** Skips generated files and dependency folders. */
 export function selectFiles(paths) {
@@ -177,16 +175,6 @@ export function checkDocs({ files, readFile, exists, isDir }) {
         warnings.push({ file, line: 1, message: `not listed in ${INDEX}` });
       }
     }
-  }
-
-  // (4) wording
-  for (const file of files) {
-    if (!(file === 'README.md' || file.startsWith('docs/'))) continue;
-    load(file).split('\n').forEach((line, i) => {
-      if (line.includes(TERM)) {
-        warnings.push({ file, line: i + 1, message: `contains "${TERM}" (please check)` });
-      }
-    });
   }
 
   const order = (a, b) => a.file.localeCompare(b.file) || a.line - b.line;

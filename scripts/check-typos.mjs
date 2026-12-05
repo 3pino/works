@@ -6,8 +6,12 @@
 // The words to look for are in two lists (tab separated: kind<TAB>bad<TAB>good; lines starting with # are comments):
 // the shared one next to this script, and scripts/typos.tsv of the repository (optional, for the app's own words).
 //   typo: searched in every tracked text file except the repository's list.
-//   word: searched in code files (WORD_EXTENSIONS), skipping tests, generated code and comment lines.
+//   word: searched in code files (WORD_EXTENSIONS), skipping tests, generated code and comment lines,
+//         and in user-facing docs (see DOC_FILE).
 //         Code is written in English, so Japanese text left in code is user-facing wording.
+//         Design / proposal / development / release notes are for developers, so they are not checked.
+// A line containing `check-typos:ignore` is skipped (e.g. an exact quote of a message from another product;
+// in markdown, add it as an HTML comment: <!-- check-typos:ignore -->).
 // Exit code: 1 if anything is found, 2 if a list is invalid, 0 otherwise.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
@@ -18,7 +22,10 @@ export const LIST_PATH = 'scripts/typos.tsv';
 export const WORD_EXTENSIONS = ['.svelte', '.ts', '.kt', '.rs'];
 /** test directories / files and generated code (gen/) */
 const SKIPPED_FOR_WORDS = /(^|\/)(tests?|__tests__|gen)\/|\.(test|spec)\.[^/]+$/;
+const IGNORE_MARKER = 'check-typos:ignore';
 const COMMENT_LINE = /^\s*(\/\/|\/\*|\*)/;
+/** The root README.md and docs/, except design / proposals / development / release. */
+const DOC_FILE = /^(README\.md|docs\/(?!(design|proposals|development|release)\b).*\.md)$/;
 
 /** Parses typos.tsv into [{ kind, bad, good }]. Throws on an unknown kind. */
 export function parseList(text) {
@@ -48,6 +55,10 @@ export function isWordFile(path) {
   return WORD_EXTENSIONS.some((ext) => path.endsWith(ext)) && !SKIPPED_FOR_WORDS.test(path);
 }
 
+export function isUserDoc(path) {
+  return DOC_FILE.test(path);
+}
+
 /**
  * Searches `files` (relative paths). readFile(rel) returns the text, or null for a binary file.
  * Returns [{ entry, hits: [{ file, line, text }] }] for entries that were found.
@@ -60,10 +71,12 @@ export function findTypos({ files, readFile, list }) {
     if (text === null) continue;
     const lines = text.split('\n');
     for (const entry of list) {
-      if (entry.kind === 'word' && !isWordFile(file)) continue;
+      const isCode = isWordFile(file);
+      if (entry.kind === 'word' && !isCode && !isUserDoc(file)) continue;
       lines.forEach((line, i) => {
-        if (!line.includes(entry.bad)) return;
-        if (entry.kind === 'word' && COMMENT_LINE.test(line)) return;
+        if (!line.includes(entry.bad) || line.includes(IGNORE_MARKER)) return;
+        // In markdown a leading `*` is a list bullet, not a comment
+        if (entry.kind === 'word' && isCode && COMMENT_LINE.test(line)) return;
         found.get(entry).push({ file, line: i + 1, text: line.trim().slice(0, 200) });
       });
     }

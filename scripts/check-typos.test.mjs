@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { findTypos, formatReport, isWordFile, mergeLists, parseList } from './check-typos.mjs';
+import { findTypos, formatReport, isUserDoc, isWordFile, mergeLists, parseList } from './check-typos.mjs';
 
 const search = (files, listText) =>
   findTypos({ files: Object.keys(files), readFile: (rel) => files[rel], list: parseList(listText) });
@@ -37,6 +37,37 @@ test('isWordFile: code files only, not tests or generated code', () => {
   assert.ok(!isWordFile('src-tauri/gen/android/Main.kt'));
 });
 
+test('isUserDoc: the root README.md and user docs, not developer notes', () => {
+  assert.ok(isUserDoc('README.md'));
+  assert.ok(isUserDoc('docs/themes.md'));
+  assert.ok(isUserDoc('docs/plugins/basics.md'));
+  assert.ok(!isUserDoc('crates/server/README.md'));
+  assert.ok(!isUserDoc('docs/design.md'));
+  assert.ok(!isUserDoc('docs/design/overview.md'));
+  assert.ok(!isUserDoc('docs/proposals/ideas.md'));
+  assert.ok(!isUserDoc('docs/development.md'));
+  assert.ok(!isUserDoc('docs/release.md'));
+  assert.ok(!isUserDoc('AGENTS.md'));
+});
+
+test('word: checked in user docs, where a leading * is a bullet and not a comment', () => {
+  const files = { 'README.md': '* 端末で開く\n', 'docs/design.md': '端末\n', 'docs/guide.md': '端末\n' };
+  const r = search(files, 'word\t端末\tデバイス\n');
+  assert.deepEqual(
+    r[0].hits.map((h) => [h.file, h.line]),
+    [
+      ['README.md', 1],
+      ['docs/guide.md', 1],
+    ],
+  );
+});
+
+test('a line with check-typos:ignore is skipped', () => {
+  const files = { 'README.md': '端末 <!-- check-typos:ignore -->\n端末\n' };
+  const r = search(files, 'word\t端末\tデバイス\n');
+  assert.deepEqual(r[0].hits.map((h) => h.line), [2]);
+});
+
 test('typo: found in every text file, with its line', () => {
   const r = search({ 'docs/a.md': 'ok\n猛予があります\n', 'src/a.rs': '猛予\n' }, 'typo\t猛予\t猶予\n');
   assert.equal(r.length, 1);
@@ -54,12 +85,12 @@ test('typo: the list itself is not searched; binary files (null) are skipped', (
   assert.deepEqual(search(files, 'typo\t猛予\t猶予\n'), []);
 });
 
-test('word: only in code files, not in comments, tests or docs', () => {
+test('word: in code files, not in comments or tests', () => {
   const files = {
     'app/src/A.svelte': '<p>端末</p>\n',
     'app/src/b.ts': '// 端末 in a comment\n/* 端末 */\n * 端末\nconst s = "端末";\n',
     'app/src/b.test.ts': 'const s = "端末";\n',
-    'docs/a.md': '端末\n',
+    'AGENTS.md': '端末\n',
   };
   const r = search(files, 'word\t端末\tデバイス\n');
   assert.deepEqual(
