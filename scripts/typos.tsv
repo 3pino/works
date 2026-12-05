@@ -1,4 +1,4 @@
-# Typos shared by every app (tab separated: kind<TAB>bad<TAB>good). Read by check-typos.
+# Typos and wording rules shared by every app (tab separated: kind<TAB>bad<TAB>good). Read by check-typos.
 # An app adds its own words in its scripts/typos.tsv.
 #
 # typo: a typo. Searched in every tracked text file.
@@ -8,3 +8,4 @@
 typo	猛予	猶予
 typo	戸るキー	戻るキー
 typo	頂んで	頼んで
+word	端末	デバイス
