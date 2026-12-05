@@ -1,0 +1,68 @@
+// node --test scripts/check-typos.test.mjs
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { findTypos, formatReport, isWordFile, parseList } from './check-typos.mjs';
+
+const search = (files, listText) =>
+  findTypos({ files: Object.keys(files), readFile: (rel) => files[rel], list: parseList(listText) });
+
+test('parseList: skips comments and blank lines; rejects an unknown kind', () => {
+  assert.deepEqual(parseList('# c\n\ntypo\ta\tb\nword\tc\td\n'), [
+    { kind: 'typo', bad: 'a', good: 'b' },
+    { kind: 'word', bad: 'c', good: 'd' },
+  ]);
+  assert.throws(() => parseList('oops\ta\tb\n'), /unknown kind: oops/);
+  assert.throws(() => parseList('typo\n'), /missing the word/);
+});
+
+test('isWordFile: code files only, not tests or generated code', () => {
+  assert.ok(isWordFile('app/src/App.svelte'));
+  assert.ok(isWordFile('crates/server/src/main.rs'));
+  assert.ok(isWordFile('plugins/x/android/src/main/java/A.kt'));
+  assert.ok(!isWordFile('docs/a.md'));
+  assert.ok(!isWordFile('app/src/lib/a.test.ts'));
+  assert.ok(!isWordFile('crates/server/tests/api.rs'));
+  assert.ok(!isWordFile('plugins/x/android/src/test/java/ATest.kt'));
+  assert.ok(!isWordFile('src-tauri/gen/android/Main.kt'));
+});
+
+test('typo: found in every text file, with its line', () => {
+  const r = search({ 'docs/a.md': 'ok\n猛予があります\n', 'src/a.rs': '猛予\n' }, 'typo\t猛予\t猶予\n');
+  assert.equal(r.length, 1);
+  assert.deepEqual(
+    r[0].hits.map((h) => [h.file, h.line]),
+    [
+      ['docs/a.md', 2],
+      ['src/a.rs', 1],
+    ],
+  );
+});
+
+test('typo: the list itself is not searched; binary files (null) are skipped', () => {
+  const files = { 'scripts/typos.tsv': 'typo\t猛予\t猶予\n', 'img.png': null, 'a.md': 'fine\n' };
+  assert.deepEqual(search(files, 'typo\t猛予\t猶予\n'), []);
+});
+
+test('word: only in code files, not in comments, tests or docs', () => {
+  const files = {
+    'app/src/A.svelte': '<p>端末</p>\n',
+    'app/src/b.ts': '// 端末 in a comment\n/* 端末 */\n * 端末\nconst s = "端末";\n',
+    'app/src/b.test.ts': 'const s = "端末";\n',
+    'docs/a.md': '端末\n',
+  };
+  const r = search(files, 'word\t端末\tデバイス\n');
+  assert.deepEqual(
+    r[0].hits.map((h) => [h.file, h.line]),
+    [
+      ['app/src/A.svelte', 1],
+      ['app/src/b.ts', 4],
+    ],
+  );
+});
+
+test('report: lists each word with file:line, or says nothing was found', () => {
+  assert.equal(formatReport([]), 'No typos or wording violations.');
+  const text = formatReport(search({ 'a.md': '猛予\n' }, 'typo\t猛予\t猶予\n'));
+  assert.match(text, /^"猛予" -> "猶予" \(typo\)$/m);
+  assert.match(text, /^ {2}a\.md:1: 猛予$/m);
+});

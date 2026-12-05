@@ -30,6 +30,7 @@
 | [scripts/release-latest-json.sh](scripts/release-latest-json.sh) | リリースの `.sig` から Tauri の `latest.json` を作る |
 | [scripts/make-app-icons.mjs](scripts/make-app-icons.mjs) | 線画の `icon.svg` と `--hue` から、アプリアイコン一式とファビコンを作る（`inkscape` が要る） |
 | [scripts/check-docs.mjs](scripts/check-docs.mjs) | Markdown の相対リンクとアンカーを検査する |
+| [scripts/check-typos.mjs](scripts/check-typos.mjs) | `scripts/typos.tsv` の誤字と文言の決まりを、git 管理のファイルから探す |
 | [scripts/retry-transient.sh](scripts/retry-transient.sh) | 一時的な失敗（今は 429）だけ、待ってやり直す |
 
 
