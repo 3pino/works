@@ -19,7 +19,7 @@
 
 ## 共通の Tauri プラグイン（Rust・Kotlin）
 
-- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): Android で APK を取ってインストーラーを開く `apk-updater`（disnans・fixplor・offsave）
+- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、Android で APK を取ってインストーラーを開く `apk-updater`（disnans・fixplor・offsave）
 
 ## 文書
 
