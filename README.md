@@ -7,9 +7,9 @@
 
 | アプリ | 役目 |
 | --- | --- |
-| [disnans](https://github.com/3pino/disnans) | |
+| [disnans](https://github.com/3pino/disnans) | Discord 代替の SNS（Tailscale の中だけで動く） |
 | [fixplor](https://github.com/3pino/fixplor) | ファイルエクスプローラー |
-| [offsave](https://github.com/3pino/offsave) | |
+| [offsave](https://github.com/3pino/offsave) | 友達どうしで、お互いのスクリーンタイムを見守るアプリ |
 
 ## 共通パッケージ
 
