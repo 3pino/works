@@ -9,7 +9,7 @@
 // --favicon: 背景なしの小さな線画（ブラウザのタブ・ウィンドウ用）も書く。
 // 必要なもの: inkscape（SVG を PNG にする）
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -115,4 +115,5 @@ function main() {
   console.log(`hue ${hue}: 背景 ${bg}、線 ${fg} → ${out}\n次: npx tauri icon ${join(values.out, 'icon-manifest.json')}`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+// npx・npm の bin はシンボリックリンクなので、実体のパスで比べる
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();
