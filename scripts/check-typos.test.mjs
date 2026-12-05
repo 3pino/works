@@ -1,7 +1,8 @@
 // node --test scripts/check-typos.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findTypos, formatReport, isWordFile, parseList } from './check-typos.mjs';
+import { readFileSync } from 'node:fs';
+import { findTypos, formatReport, isWordFile, mergeLists, parseList } from './check-typos.mjs';
 
 const search = (files, listText) =>
   findTypos({ files: Object.keys(files), readFile: (rel) => files[rel], list: parseList(listText) });
@@ -13,6 +14,16 @@ test('parseList: skips comments and blank lines; rejects an unknown kind', () =>
   ]);
   assert.throws(() => parseList('oops\ta\tb\n'), /unknown kind: oops/);
   assert.throws(() => parseList('typo\n'), /missing the word/);
+});
+
+test('mergeLists: the same kind and word appears once', () => {
+  const merged = mergeLists(parseList('typo\ta\tb\nword\tc\td\n'), parseList('typo\ta\tx\nword\ta\ty\n'));
+  assert.deepEqual(merged.map((e) => `${e.kind}:${e.bad}`), ['typo:a', 'word:c', 'word:a']);
+});
+
+test('the shared list parses', () => {
+  const list = parseList(readFileSync(new URL('./typos.tsv', import.meta.url), 'utf8'));
+  assert.ok(list.length > 0);
 });
 
 test('isWordFile: code files only, not tests or generated code', () => {

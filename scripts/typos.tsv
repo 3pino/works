@@ -1,0 +1,10 @@
+# Typos shared by every app (tab separated: kind<TAB>bad<TAB>good). Read by check-typos.
+# An app adds its own words in its scripts/typos.tsv.
+#
+# typo: a typo. Searched in every tracked text file.
+# word: a wording rule. Searched in code files, skipping comments, tests and generated code.
+#
+# When you find a typo, add it here (so the same one does not come back).
+typo	猛予	猶予
+typo	戸るキー	戻るキー
+typo	頂んで	頼んで

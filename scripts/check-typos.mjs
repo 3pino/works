@@ -3,12 +3,12 @@
 //
 //   check-typos
 //
-// The words to look for are in scripts/typos.tsv of the repository (tab separated: kind<TAB>bad<TAB>good;
-// lines starting with # are comments):
-//   typo: searched in every tracked text file except the list itself.
+// The words to look for are in two lists (tab separated: kind<TAB>bad<TAB>good; lines starting with # are comments):
+// the shared one next to this script, and scripts/typos.tsv of the repository (optional, for the app's own words).
+//   typo: searched in every tracked text file except the repository's list.
 //   word: searched in code files (WORD_EXTENSIONS), skipping tests, generated code and comment lines.
 //         Code is written in English, so Japanese text left in code is user-facing wording.
-// Exit code: 1 if anything is found, 2 if the list is missing or invalid, 0 otherwise.
+// Exit code: 1 if anything is found, 2 if a list is invalid, 0 otherwise.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,6 +31,17 @@ export function parseList(text) {
     entries.push({ kind, bad, good });
   });
   return entries;
+}
+
+/** Joins lists, dropping an entry whose kind and word already appeared. */
+export function mergeLists(...lists) {
+  const seen = new Set();
+  return lists.flat().filter((e) => {
+    const key = `${e.kind}\t${e.bad}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export function isWordFile(path) {
@@ -72,14 +83,13 @@ export function formatReport(results) {
 
 function main() {
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-  const listFile = join(root, LIST_PATH);
-  if (!existsSync(listFile)) {
-    console.error(`${LIST_PATH} not found`);
-    process.exit(2);
-  }
+  const repoList = join(root, LIST_PATH);
   let list;
   try {
-    list = parseList(readFileSync(listFile, 'utf8'));
+    list = mergeLists(
+      parseList(readFileSync(fileURLToPath(new URL('./typos.tsv', import.meta.url)), 'utf8')),
+      existsSync(repoList) ? parseList(readFileSync(repoList, 'utf8')) : [],
+    );
   } catch (e) {
     console.error(e.message);
     process.exit(2);
