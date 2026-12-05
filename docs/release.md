@@ -17,7 +17,7 @@
 ## 決まり
 
 - **版**: 1.2.3 の形。すべての設定ファイルで同じ値にする。タグは先頭に `v`
-- **名前**: 配布物は `<app>_<版>_amd64.deb`・`<app>_<版>_amd64.AppImage`・`<app>_<版>_x64-setup.exe`。`latest.json` を作る道具がこの名前を前提にする
+- **名前**: 配布物は `<app>_<版>_amd64.deb`・`<app>_<版>_amd64.AppImage`・`<app>_<版>_x64-setup.exe`。`latest.json` を作るツールがこの名前を前提にする
 - **更新の署名**: Tauri の更新用の鍵（minisign）。公開鍵は `tauri.conf.json` の `plugins.updater.pubkey`。秘密鍵は Secrets `TAURI_SIGNING_PRIVATE_KEY`・`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
 - **鍵をなくす・変えると、配った利用者へ更新を届けられない**。控えをリポジトリの外の安全な場所に持つ
 - **各ビルドのジョブは `latest.json` を書かない**（`uploadUpdaterJson: false`）。`publish` で 1 回だけ作る

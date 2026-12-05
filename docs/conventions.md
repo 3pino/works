@@ -17,4 +17,4 @@
 
 1. `release-latest-json.sh`: disnans・fixplor・offsave に、アプリ名を直書きしたコピーがある。ここの `<APP>` 引数の版に置き換える
 2. `bump-version.sh`・`check-typos.sh`: offsave にだけある。ほかのアプリにも要るか、様子を見る
-3. アプリアイコンを線画から作る道具: 新しく作る（disnans・fixplor の `icon.svg` と `tauri:icon` を入力にする）
+3. アプリアイコンを線画から作るツール: 新しく作る（disnans・fixplor の `icon.svg` と `tauri:icon` を入力にする）
