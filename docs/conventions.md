@@ -11,7 +11,14 @@
 - 元は、リポジトリ直下の `icon.svg`（Lucide の 24×24 の線画）
 - 色は、画面の `--hue` と同じ値から決める
 - 位置は、線画をそのまま中央に置く。アイコンごとの縦横の補正は持たない（見た目の寄りは、`icon.svg` 側の線画で直す）
-- `scripts/make-app-icons.mjs --hue <値> --icon icon.svg --out <icons のディレクトリ>` で一式を作り、`tauri icon <out>/icon-manifest.json` で各 OS 向けにする
+- 各アプリの `package.json` に `icons` スクリプトを置く。タグで固定して `npx` で呼ぶ:
+
+  ```json
+  "icons": "npx --yes github:3pino/works#v0.3.1 --hue 144 --icon icon.svg --out src-tauri/icons --favicon public/icon.svg && tauri icon src-tauri/icons/icon-manifest.json"
+  ```
+
+  `icon.svg` のパスは、`package.json` のあるディレクトリからの相対（disnans・offsave は `app/` の中なので `../icon.svg`）。`--favicon` は、小さな線画も作りたいとき
+- 必要なもの: `inkscape`
 
 ## 公開のとき
 
@@ -24,7 +31,6 @@
 
 1. `release-latest-json.sh`: 済み（disnans・fixplor・offsave は、`release.yml` でここのタグ版を取って使う）
 2. `bump-version.sh`・`check-typos.sh`: offsave にだけある。ほかのアプリにも要るか、様子を見る
-3. `make-app-icons.mjs`: ここに置いた。offsave の `make-icons.mjs` が元で、offsave の hue 144 で同じ出力になることを確かめた。
-   disnans は、hue 248 で今のアイコンとほぼ同じ（`app-icon` の倍率の桁数だけ違う）。
-   fixplor は、今のアイコンが縦に少しずらしてあるので、導入すると中央に動く（補正はしない決まり）。
-   offsave の置き換え、disnans・fixplor への導入はこれから
+3. `make-app-icons.mjs`: 済み（3 アプリとも `npm run icons`）。offsave は元の `make-icons.mjs` と同じ出力。
+   disnans（hue 248）は、ほぼ同じで、ファビコンの色だけ変わった。
+   fixplor（hue 104）は、今までずらしてあった縦位置が中央に動いた（補正はしない決まり）
