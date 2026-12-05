@@ -14,11 +14,10 @@
 - 各アプリの `package.json` に `icons` スクリプトを置く。タグで固定して `npx` で呼ぶ:
 
   ```json
-  "icons": "npx --yes github:3pino/works#v0.3.1 --hue 144 --icon icon.svg --out src-tauri/icons --favicon public/icon.svg && tauri icon src-tauri/icons/icon-manifest.json"
+  "icons": "npx --yes github:3pino/works#v0.4.0 --hue 144 --icon icon.svg --out src-tauri/icons && tauri icon src-tauri/icons/icon-manifest.json"
   ```
 
-  `icon.svg` のパスは、`package.json` のあるディレクトリからの相対（disnans・offsave は `app/` の中なので `../icon.svg`）。`--favicon` は、小さな線画も作りたいとき
-- 必要なもの: `inkscape`
+  `icon.svg` のパスは、`package.json` のあるディレクトリからの相対（disnans・offsave は `app/` の中なので `../icon.svg`）。ファビコン（小さな線画）も既定で `public/icon.svg` に作る。置き場は `--favicon <パス>`、要らないときは `--no-favicon`
 
 ## 公開のとき
 

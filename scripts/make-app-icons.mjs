@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // アプリのアイコン一式を、Lucide の 24x24 の線画（icon.svg）と色相（hue）から作る。
 //
-//   node make-app-icons.mjs --hue 144 [--icon icon.svg] [--out src-tauri/icons] [--favicon public/icon.svg]
+//   node make-app-icons.mjs --hue 144 [--icon icon.svg] [--out src-tauri/icons] [--favicon public/icon.svg | --no-favicon]
 //
 // 色は、画面と同じ @3pino/design-system の色（ダークの surface と accent）を、色相 hue で出したもの。
 // 出力（--out）: app-icon・app-icon-fg・app-icon-bg・app-icon-monochrome の .svg と .png、icon-manifest.json
 //   このあと `npx tauri icon <out>/icon-manifest.json` で、各 OS 向けのアイコンにする。
-// --favicon: 背景なしの小さな線画（ブラウザのタブ・ウィンドウ用）も書く。
+// ファビコン（背景なしの小さな線画。ブラウザのタブ・ウィンドウ用）も、既定で public/icon.svg に書く。置き場は --favicon、要らないときは --no-favicon。
 // 必要なもの: inkscape（SVG を PNG にする）
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
@@ -88,7 +88,8 @@ function main() {
       hue: { type: 'string' },
       icon: { type: 'string', default: 'icon.svg' },
       out: { type: 'string', default: 'src-tauri/icons' },
-      favicon: { type: 'string' },
+      favicon: { type: 'string', default: 'public/icon.svg' },
+      'no-favicon': { type: 'boolean', default: false },
     },
   });
   const hue = Number(values.hue);
@@ -106,7 +107,7 @@ function main() {
     execFileSync('inkscape', [join(out, `${name}.svg`), '-o', join(out, `${name}.png`), '-w', '1024', '-h', '1024'], { stdio: 'ignore' });
   }
   writeFileSync(join(out, 'icon-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  if (values.favicon) {
+  if (!values['no-favicon']) {
     const path = resolve(values.favicon);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, faviconSvg(inner, hue));
