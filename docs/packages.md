@@ -70,13 +70,15 @@ graph LR
 | --- | --- |
 | `tauri-kit` | アプリの `lib.rs` の定型（`BuilderExt` の `with_single_instance`・`with_updater`・`with_platform`、コマンド `commands::open_devtools`） |
 | `tauri-plugin-apk-updater` | Android で、GitHub Releases の APK を取って、インストーラーを開く |
+| `tauri-plugin-haptics` | Android で、操作の合図の短い振動。アプリの設定・サイレント・集中モードで止める。Web 側は `@3pino/app-kit-web/core/haptics` の `createHaptics` |
 
 - crates.io には出さない。`Cargo.toml` に **git の依存（タグ指定）**で書く: `{ git = "https://github.com/3pino/tauri-kit", tag = "vX.Y.Z" }`
 - `tauri-kit` の `with_platform(名前, &情報)` は、`window.<名前>` に OS の事実を入れる（Web 側は `configurePlatform({ globalName })`）。名前を `platform::DEFAULT_GLOBAL_NAME`（`__APP_PLATFORM__`）にすれば、Web 側の指定は要らない
 - `tauri-plugin-updater`・`tauri-plugin-process` は、`with_updater()` が登録するが、アプリの `Cargo.toml` にも直接の依存として残す（`tauri-build` は、直接の依存からしか権限を見つけない）
 - `apk-updater` は、`tauri.conf.json` の `plugins.apk-updater.repo`（`owner/name`）に、リリースを置くリポジトリを書く。APK の取得と最新のリリースの確認は、そのリポジトリだけを許す
 - JS 側からは `plugin:apk-updater|…` で呼ぶ。権限は `apk-updater:default`
-- Kotlin の試験は、取り込むアプリの Android プロジェクトで `./gradlew :tauri-plugin-apk-updater:testDebugUnitTest`
+- `haptics` は、`.plugin(tauri_plugin_haptics::init())`（Android だけ）と権限 `haptics:default`。鳴らすのは、アプリの設定がオン・着信音がサイレントでない・集中モードが「すべて許可」のときだけ。JS からは `plugin:haptics|vibrate`・`plugin:haptics|set_enabled`
+- Kotlin の試験は、取り込むアプリの Android プロジェクトで `./gradlew :tauri-plugin-apk-updater:testDebugUnitTest :tauri-plugin-haptics:testDebugUnitTest`
 - 1 つのアプリにしか要らない Android の処理は、共通にせず、アプリの `plugins/` に置く
 - 変えたらバージョンを上げて `git tag vX.Y.Z`。取り込む側は、`Cargo.toml` の `tag` を上げて、`cargo update -p <クレート名>` で `Cargo.lock` を直す
 
