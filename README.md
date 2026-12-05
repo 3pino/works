@@ -28,6 +28,7 @@
 | ツール | 使い方 |
 | --- | --- |
 | [scripts/release-latest-json.sh](scripts/release-latest-json.sh) | リリースの `.sig` から Tauri の `latest.json` を作る |
+| [scripts/make-app-icons.mjs](scripts/make-app-icons.mjs) | 線画の `icon.svg` と `--hue` から、アプリアイコン一式を作る（`inkscape` が要る） |
 
 
 ## ライセンス

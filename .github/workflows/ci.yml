@@ -12,4 +12,4 @@ jobs:
         with:
           node-version: 24
       - run: bash -n scripts/release-latest-json.sh
-      - run: node --test scripts/release-latest-json.test.mjs
+      - run: node --test scripts/*.test.mjs
