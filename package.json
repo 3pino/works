@@ -1,0 +1,14 @@
+{
+  "name": "3pino-works",
+  "version": "0.3.0",
+  "description": "3pino Works の共通のツール（npx github:3pino/works#<タグ> で使う）",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "make-app-icons": "scripts/make-app-icons.mjs"
+  },
+  "files": ["scripts", "!scripts/*.test.mjs"],
+  "scripts": {
+    "test": "node --test scripts/*.test.mjs"
+  }
+}
