@@ -20,20 +20,20 @@
 
 ```mermaid
 graph LR
-  disnans --> viewer[viewer-kit-web]
-  disnans --> app[app-kit-web]
-  disnans --> ui[ui-kit-web]
-  disnans --> ds[design-system]
+  d([disnans]) --> viewer[viewer-kit-web]
+  d --> app[app-kit-web]
+  d --> ui[ui-kit-web]
+  d --> ds[design-system]
 
-  fixplor --> explorer["explorer-kit<br/>(packages/explorer-kit)"]
-  fixplor --> viewer
-  fixplor --> app
-  fixplor --> ui
-  fixplor --> ds
+  f([fixplor]) --> explorer["explorer-kit<br/>(packages/explorer-kit)"]
+  f --> viewer
+  f --> app
+  f --> ui
+  f --> ds
 
-  offsave --> app
-  offsave --> ui
-  offsave --> ds
+  o([offsave]) --> app
+  o --> ui
+  o --> ds
 
   explorer --> app
   explorer --> ui
@@ -44,21 +44,15 @@ graph LR
   ui -.->|クラス名だけ使う| ds
 ```
 
-- `design-system` は、何にも頼らない（CSS だけ）
 - `ui-kit-web` は CSS を持たず、`design-system` のクラス名だけを使う（点線）
-- `app-kit-web` は `ui-kit-web` と `design-system` に頼る
-- `viewer-kit-web` は `app-kit-web`（`core/zoom` など）と `ui-kit-web` に頼る
-- `explorer-kit` は `app-kit-web` と `ui-kit-web` に頼る
 
 ## どこに置くか
-
-迷ったら上から順に当てはめます。
 
 1. **色・余白・クラスの見た目** → `design-system`（`ui-kit-web` の `<style>` には書かない。`src/noStyle.test.ts` が確かめる）
 2. **アプリの言葉も画面の状態も持たない、小さな部品** → `ui-kit-web`
 3. **画面に依らない処理、アプリ全体の状態（トースト・戻る操作など）** → `app-kit-web`
 4. **写真・PDF の全画面表示** → `viewer-kit-web`
-5. **特定のアプリの言葉・仕組み**（fixplor のファイルエクスプローラーの画面を含む） → どれにも入れず、アプリ側
+5. **特定のアプリの言葉・仕組み** → どれにも入れず、アプリ側
 
 ## 取り込むときの共通の決まり
 

@@ -26,7 +26,7 @@
 - **Windows のコード署名はしていない**（SmartScreen の警告が出る）。更新の署名とは別
 - **古い glibc でも動かす**: Linux は古めの Ubuntu（`ubuntu-22.04`）でビルドする
 
-## 道具
+## ツール
 
 - [`scripts/release-latest-json.sh`](../scripts/release-latest-json.sh) `<TAG> <VERSION> <REPO> <APP>`
 
