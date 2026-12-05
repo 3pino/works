@@ -33,8 +33,8 @@
   ```yaml
   - run: |
       set -euo pipefail
-      curl -fsSL https://raw.githubusercontent.com/3pino/works/<タグ>/scripts/release-latest-json.sh -o release-latest-json.sh
-      bash release-latest-json.sh "$TAG" "$VERSION" "${{ github.repository }}" fixplor
+      curl -fsSL https://raw.githubusercontent.com/3pino/works/v0.1.1/scripts/release-latest-json.sh -o "$RUNNER_TEMP/release-latest-json.sh"
+      bash "$RUNNER_TEMP/release-latest-json.sh" "$TAG" "$VERSION" "${{ github.repository }}" fixplor
       jq -e --arg v "$VERSION" '.version == $v and (.platforms | length) == 5' latest.json
       gh release upload "$TAG" latest.json --clobber --repo ${{ github.repository }}
   ```
