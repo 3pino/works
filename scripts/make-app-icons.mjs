@@ -1,15 +1,14 @@
 #!/usr/bin/env node
-// アプリのアイコン一式を、Lucide の 24x24 の線画（icon.svg）と色相（hue）から作る。
+// アプリのアイコンを、線画の icon.svg（Lucide の 24x24）と色相から作る。
 //
-//   node make-app-icons.mjs --hue 144 [--icon icon.svg] [--out src-tauri/icons] [--favicon public/icon.svg | --no-favicon]
+//   make-app-icons --hue 144
 //
-// 色は、画面と同じ @3pino/design-system の色（ダークの surface と accent）を、色相 hue で出したもの。
-// 出力（--out）: app-icon・app-icon-fg・app-icon-bg・app-icon-monochrome の .svg と .png、icon-manifest.json
-//   このあと `npx tauri icon <out>/icon-manifest.json` で、各 OS 向けのアイコンにする。
-// ファビコン（背景なしの小さな線画。ブラウザのタブ・ウィンドウ用）も、既定で public/icon.svg に書く。置き場は --favicon、要らないときは --no-favicon。
+// 入力: カレントから上へ探した最初の icon.svg
+// 出力: src-tauri/icons/（app-icon・-fg・-bg・-monochrome の .svg と .png、icon-manifest.json）と public/icon.svg（ファビコン）
+// 色は @3pino/design-system のダークの surface と accent を、色相 hue で出したもの。
 // 必要なもの: inkscape（SVG を PNG にする）
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -82,23 +81,24 @@ export function faviconSvg(inner, hue) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${favicon}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">\n  ${inner.replace(/\n\s*/g, '\n  ')}\n</svg>\n`;
 }
 
+/** dir から上へ探して、最初の icon.svg を返す */
+function findIcon(dir) {
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    const path = join(d, 'icon.svg');
+    if (existsSync(path)) return path;
+    if (dirname(d) === d) throw new Error('icon.svg が見つかりません');
+  }
+}
+
 function main() {
-  const { values } = parseArgs({
-    options: {
-      hue: { type: 'string' },
-      icon: { type: 'string', default: 'icon.svg' },
-      out: { type: 'string', default: 'src-tauri/icons' },
-      favicon: { type: 'string', default: 'public/icon.svg' },
-      'no-favicon': { type: 'boolean', default: false },
-    },
-  });
+  const { values } = parseArgs({ options: { hue: { type: 'string' } } });
   const hue = Number(values.hue);
   if (values.hue === undefined || !Number.isFinite(hue) || hue < 0 || hue >= 360) {
     console.error('--hue 0〜359 を指定してください（画面の --hue と同じ値）');
     process.exit(1);
   }
-  const inner = innerOf(readFileSync(resolve(values.icon), 'utf8'));
-  const out = resolve(values.out);
+  const inner = innerOf(readFileSync(findIcon('.'), 'utf8'));
+  const out = resolve('src-tauri/icons');
   mkdirSync(out, { recursive: true });
 
   const { files, manifest } = build(inner, hue);
@@ -107,13 +107,10 @@ function main() {
     execFileSync('inkscape', [join(out, `${name}.svg`), '-o', join(out, `${name}.png`), '-w', '1024', '-h', '1024'], { stdio: 'ignore' });
   }
   writeFileSync(join(out, 'icon-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  if (!values['no-favicon']) {
-    const path = resolve(values.favicon);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, faviconSvg(inner, hue));
-  }
+  mkdirSync('public', { recursive: true });
+  writeFileSync('public/icon.svg', faviconSvg(inner, hue));
   const { bg, fg } = colors(hue);
-  console.log(`hue ${hue}: 背景 ${bg}、線 ${fg} → ${out}\n次: npx tauri icon ${join(values.out, 'icon-manifest.json')}`);
+  console.log(`hue ${hue}: 背景 ${bg}、線 ${fg}`);
 }
 
 // npx・npm の bin はシンボリックリンクなので、実体のパスで比べる

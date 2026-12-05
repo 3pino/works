@@ -1,6 +1,6 @@
 {
   "name": "3pino-works",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "3pino Works の共通のツール（npx github:3pino/works#<タグ> で使う）",
   "license": "MIT",
   "type": "module",
