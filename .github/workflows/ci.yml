@@ -12,4 +12,5 @@ jobs:
         with:
           node-version: 24
       - run: bash -n scripts/release-latest-json.sh
+      - run: bash -n scripts/retry-transient.sh
       - run: node --test scripts/*.test.mjs
