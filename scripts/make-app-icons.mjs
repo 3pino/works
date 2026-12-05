@@ -1,19 +1,20 @@
 #!/usr/bin/env node
-// アプリのアイコンを、線画の icon.svg（Lucide の 24x24）と色相から作る。
+// Builds app icons from a line-art icon.svg (Lucide, 24x24) and a hue.
 //
 //   make-app-icons --hue 144
 //
-// 入力: カレントから上へ探した最初の icon.svg
-// 出力: src-tauri/icons/（app-icon・-fg・-bg・-monochrome の .svg と .png、icon-manifest.json）と public/icon.svg（ファビコン）
-// 色は @3pino/design-system のダークの surface と accent を、色相 hue で出したもの。
-// 必要なもの: inkscape（SVG を PNG にする）
+// Input:  the first icon.svg found from the current directory upwards
+// Output: src-tauri/icons/ (app-icon, -fg, -bg, -monochrome as .svg and .png, plus icon-manifest.json)
+//         and public/icon.svg (favicon)
+// Colors are the dark surface and accent of @3pino/design-system, computed from the hue.
+// Requires: inkscape (renders SVG to PNG)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-/** oklch(L C h) を #rrggbb にする（sRGB の範囲に収める） */
+/** Converts oklch(L C h) to #rrggbb, clamped to the sRGB gamut. */
 export function oklchToHex(L, C, h) {
   const a = C * Math.cos((h * Math.PI) / 180);
   const b = C * Math.sin((h * Math.PI) / 180);
@@ -32,35 +33,35 @@ export function oklchToHex(L, C, h) {
   return '#' + lin.map((v) => Math.round(gamma(v) * 255).toString(16).padStart(2, '0')).join('');
 }
 
-/** design-system の tokens.css のダーク: --surface = oklch(0.21 0.015 hue)、--accent = oklch(0.74 0.13 hue) */
+/** Dark tokens of design-system's tokens.css: --surface = oklch(0.21 0.015 hue), --accent = oklch(0.74 0.13 hue) */
 export function colors(hue) {
   return {
     bg: oklchToHex(0.21, 0.015, hue),
     fg: oklchToHex(0.74, 0.13, hue),
-    // 明るい・暗いどちらの地でも見える中間の明るさ
+    // Mid lightness, visible on both light and dark backgrounds
     favicon: oklchToHex(0.6, 0.13, hue),
   };
 }
 
-/** icon.svg の線画の中身（<svg> の中の要素） */
+/** The elements inside the <svg> of icon.svg. */
 export function innerOf(source) {
   return source.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').trim();
 }
 
 const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">\n${body}\n</svg>\n`;
 
-/** 1024 の画面に、24 の線画を offset・scale で置く */
+/** Places the 24-unit line art on the 1024 canvas with the given offset and scale. */
 function art(inner, offset, scale, color) {
   return `  <g transform="translate(${offset} ${offset}) scale(${scale})" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">\n    ${inner.replace(/\n\s*/g, '\n    ')}\n  </g>`;
 }
 
-/** 作る SVG（名前 → 中身）と、icon-manifest.json */
+/** The SVGs to write (name -> content) and icon-manifest.json. */
 export function build(inner, hue) {
   const { bg, fg } = colors(hue);
   const files = {
-    // 角丸の正方形（デスクトップ・iOS 風の通常のアイコン）
+    // Rounded square (regular desktop / iOS-style icon)
     'app-icon': svg(`  <rect width="1024" height="1024" rx="224" fill="${bg}"/>\n${art(inner, 192, 640 / 24, fg)}`),
-    // Android の適応型アイコン（前景は中央の 66% に収める）
+    // Android adaptive icon (the foreground stays within the central 66%)
     'app-icon-fg': svg(art(inner, 248, 528 / 24, fg)),
     'app-icon-bg': svg(`  <rect width="1024" height="1024" fill="${bg}"/>`),
     'app-icon-monochrome': svg(art(inner, 248, 528 / 24, '#ffffff')),
@@ -81,12 +82,12 @@ export function faviconSvg(inner, hue) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${favicon}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">\n  ${inner.replace(/\n\s*/g, '\n  ')}\n</svg>\n`;
 }
 
-/** dir から上へ探して、最初の icon.svg を返す */
+/** Returns the first icon.svg found from dir upwards. */
 function findIcon(dir) {
   for (let d = resolve(dir); ; d = dirname(d)) {
     const path = join(d, 'icon.svg');
     if (existsSync(path)) return path;
-    if (dirname(d) === d) throw new Error('icon.svg が見つかりません');
+    if (dirname(d) === d) throw new Error('icon.svg not found');
   }
 }
 
@@ -110,8 +111,8 @@ function main() {
   mkdirSync('public', { recursive: true });
   writeFileSync('public/icon.svg', faviconSvg(inner, hue));
   const { bg, fg } = colors(hue);
-  console.log(`hue ${hue}: 背景 ${bg}、線 ${fg}`);
+  console.log(`hue ${hue}: background ${bg}, stroke ${fg}`);
 }
 
-// npx・npm の bin はシンボリックリンクなので、実体のパスで比べる
+// npx / npm bins are symlinks, so compare real paths
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

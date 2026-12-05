@@ -1,4 +1,4 @@
-// node --test scripts/make-app-icons.test.mjs（inkscape は要らない。SVG とマニフェストを作るところまで）
+// node --test scripts/make-app-icons.test.mjs (no inkscape needed; stops at generating the SVGs and manifest)
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { build, colors, faviconSvg, innerOf, oklchToHex } from './make-app-icons.mjs';
@@ -7,16 +7,16 @@ const icon = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" vie
   <path d="M1 1h2" />
 </svg>`;
 
-test('色は hue から決まる（offsave の hue 144 の背景）', () => {
+test('colors derive from the hue (offsave background at hue 144)', () => {
   assert.equal(colors(144).bg, '#141a14');
   assert.match(oklchToHex(0.74, 0.13, 30), /^#[0-9a-f]{6}$/);
 });
 
-test('icon.svg の中身だけを取り出す', () => {
+test('extracts only the contents of icon.svg', () => {
   assert.equal(innerOf(icon), '<path d="M1 1h2" />');
 });
 
-test('4 つの SVG とマニフェストができる', () => {
+test('builds four SVGs and the manifest', () => {
   const { files, manifest } = build(innerOf(icon), 144);
   assert.deepEqual(Object.keys(files), ['app-icon', 'app-icon-fg', 'app-icon-bg', 'app-icon-monochrome']);
   assert.ok(files['app-icon'].includes('rx="224"'));
@@ -27,7 +27,7 @@ test('4 つの SVG とマニフェストができる', () => {
   assert.equal(manifest.default, 'app-icon.png');
 });
 
-test('ファビコンは背景なし・24x24', () => {
+test('favicon has no background and is 24x24', () => {
   const s = faviconSvg(innerOf(icon), 144);
   assert.ok(s.includes('viewBox="0 0 24 24"'));
   assert.ok(!s.includes('<rect'));

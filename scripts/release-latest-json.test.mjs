@@ -1,4 +1,4 @@
-// node --test scripts/release-latest-json.test.mjs (bash / jq がある環境)
+// node --test scripts/release-latest-json.test.mjs (needs bash and jq)
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
@@ -32,7 +32,7 @@ function render(version, app = 'disnans') {
   }
 }
 
-test('全プラットフォームの URL と署名を同じリリースのタグに固定する', () => {
+test('pins every platform URL and signature to the same release tag', () => {
   const data = render('0.2.1');
   assert.equal(data.version, '0.2.1');
   assert.equal(Object.keys(data.platforms).length, 5);
@@ -42,17 +42,17 @@ test('全プラットフォームの URL と署名を同じリリースのタグ
   }
   const next = render('0.2.2');
   assert.match(next.platforms['windows-x86_64'].url, /\/v0\.2\.2\/disnans_0\.2\.2_x64-setup\.exe$/);
-  // 次のリリースを作っても、古いメタデータの取得先が latest に依存しない。
+  // Old metadata must not depend on /latest/, so a newer release does not change it.
   assert.ok(Object.values(data.platforms).every((p) => !p.url.includes('/latest/')));
 });
 
-test('アプリ名が URL とファイル名に入る', () => {
+test('puts the app name in URLs and file names', () => {
   for (const app of ['disnans', 'fixplor', 'offsave']) {
     const data = render('1.0.0', app);
     assert.equal(data.platforms['linux-x86_64-deb'].url, `https://github.com/3pino/${app}/releases/download/v1.0.0/${app}_1.0.0_amd64.deb`);
   }
 });
 
-test('引数が足りないと止まる', () => {
+test('fails when an argument is missing', () => {
   assert.throws(() => execFileSync('bash', [script, 'v1.0.0', '1.0.0', '3pino/x'], { stdio: 'pipe' }));
 });
