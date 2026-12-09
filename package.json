@@ -1,6 +1,6 @@
 {
   "name": "3pino-works",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Shared tools for 3pino Works (use with npx github:3pino/works#<tag>)",
   "license": "MIT",
   "type": "module",
@@ -8,6 +8,7 @@
     "make-app-icons": "scripts/make-app-icons.mjs",
     "check-docs": "scripts/check-docs.mjs",
     "check-typos": "scripts/check-typos.mjs",
+    "check-pins": "scripts/check-pins.mjs",
     "release-version": "scripts/release-version.mjs"
   },
   "files": ["scripts", "!scripts/*.test.mjs"],

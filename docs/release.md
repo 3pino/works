@@ -95,7 +95,7 @@ jobs:
 - **Android**: 署名つきの APK を載せる。同じ鍵でないとアップデートとして入らない。鍵は Secrets（`ANDROID_KEYSTORE_BASE64`・`ANDROID_KEYSTORE_PASSWORD`、別名を変えるなら `ANDROID_KEY_ALIAS`）。アプリの `gen/android/app/build.gradle.kts` は、`<APP>_KEYSTORE`・`<APP>_KEYSTORE_PASSWORD`・`<APP>_KEY_ALIAS`（`APP` は大文字のアプリ名）の環境変数から署名の設定を読む。`android-apk` が、この環境変数を設定する
 - **Windows のコード署名はしていない**（SmartScreen の警告が出る）。更新の署名とは別
 - **古い glibc でも動かす**: Linux は古めの Ubuntu（`ubuntu-22.04`）でビルドする
-- **GitHub Actions の版**: `checkout`・`setup-node`・`setup-java` などは、最新の版にそろえる（アプリごとにずらさない）
+- **GitHub Actions の版**: `checkout`・`setup-node`・`setup-java` などは、最新の版にそろえる（アプリごとにずらさない）。[conventions.md](conventions.md) の `check-pins` で確かめる。リリースする前にも実行する
 
 ## ツール
 

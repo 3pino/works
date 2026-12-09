@@ -30,8 +30,15 @@
 
 ## ツールの呼び方
 
-- `works` のタグで固定する。`npx --yes -p github:3pino/works#<タグ> <コマンド>`（コマンド: `make-app-icons`・`check-docs`）
-- シェルスクリプト（`release-latest-json.sh`・`retry-transient.sh`）は、`curl` で同じタグから取って `bash` で動かす
+- `works` のタグで固定する。`npx --yes -p github:3pino/works#<タグ> <コマンド>`（コマンド: `make-app-icons`・`check-docs`・`check-typos`・`check-pins`・`release-version`）
+- シェルスクリプト（`retry-transient.sh` など）は、`curl` で同じタグから取って `bash` で動かす。リリースの手順は、アクション（[release.md](release.md)）を呼ぶ
+
+## 依存の版
+
+- 3pino の共通のリポジトリ（works・app-kit-web・ui-kit-web・viewer-kit-web・design-system・tauri-kit）と、GitHub Actions（`actions/*`）は、**どのアプリ・リポジトリも最新の版**にする。タグで固定して書く（`main` を直に読まない）
+- `npx --yes -p github:3pino/works#<タグ> check-pins` で、遅れている固定を見つける。`--fix` でファイルを書き換える（そのあと、`npm install` と `cargo update -p <crate>` でロックファイルを更新する）。共通のリポジトリをリリースしたときと、アプリをリリースする前に実行する
+- ライブラリの `peerDependencies` は、使える最小の版を範囲（`>=`）で書く。最新にそろえるのは、`devDependencies` とアプリの依存
+- 置き換えているときは、`npm install` で lock を更新し、型・試験・ビルドが通ることを確かめてから push する
 
 ## アプリ
 
