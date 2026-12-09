@@ -4,7 +4,7 @@
 //   check-pins          list the pins that are behind (exit code 1 if there are any)
 //   check-pins --fix    rewrite them to the latest version in the files (then run `npm install` / `cargo update` for the lock files)
 //
-// Searched in every tracked text file, except lock files:
+// Searched in every tracked text file, except lock files and tests:
 //   npm       github:3pino/<repo>#vX.Y.Z  /  git+https://github.com/3pino/<repo>.git#vX.Y.Z
 //   Cargo     git = "https://github.com/3pino/<repo>", tag = "vX.Y.Z"
 //   works     github:3pino/works#vX.Y.Z (npx)  /  raw.githubusercontent.com/3pino/works/vX.Y.Z/...  /  3pino/works/.github/actions/<name>@vX.Y.Z
@@ -18,7 +18,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const IGNORE_MARKER = 'check-pins:ignore';
-const LOCK_FILE = /(^|\/)(package-lock\.json|Cargo\.lock|pnpm-lock\.yaml|yarn\.lock)$/;
+// Lock files hold resolved versions; tests may hold old versions on purpose
+const SKIPPED_FILE = /(^|\/)(package-lock\.json|Cargo\.lock|pnpm-lock\.yaml|yarn\.lock)$|\.(test|spec)\.[^/]+$/;
 const SEMVER = /^v(\d+)\.(\d+)\.(\d+)$/;
 
 /**
@@ -108,7 +109,7 @@ function main() {
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
   const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
     .split('\0')
-    .filter((rel) => rel && !LOCK_FILE.test(rel) && existsSync(join(root, rel)));
+    .filter((rel) => rel && !SKIPPED_FILE.test(rel) && existsSync(join(root, rel)));
 
   const cache = new Map();
   let failed = false;

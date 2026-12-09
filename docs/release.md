@@ -27,7 +27,7 @@ lock app/src-tauri
 ```
 
 ```sh
-npx --yes -p github:3pino/works#v0.11.0 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
+npx --yes -p github:3pino/works#v0.12.0 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
 git commit -am "v0.3.0" && git push
 git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここから release.yml が動く
 ```
@@ -54,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: create
-        uses: 3pino/works/.github/actions/release-create@v0.11.0
+        uses: 3pino/works/.github/actions/release-create@v0.12.0
         with:
           app: fixplor
 
@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # checkout, setup-node, setup-java, rust-toolchain, npm ci ...
-      - uses: 3pino/works/.github/actions/android-apk@v0.11.0
+      - uses: 3pino/works/.github/actions/android-apk@v0.12.0
         with:
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
@@ -76,7 +76,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: 3pino/works/.github/actions/release-publish@v0.11.0
+      - uses: 3pino/works/.github/actions/release-publish@v0.12.0
         with:
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
