@@ -1,0 +1,42 @@
+name: Release - check the version and create the draft
+description: >
+  First step of an app release (docs/release.md). Checks that every file in scripts/version-files.txt has the version of the tag,
+  and (on a tag) creates the draft release. Run after actions/checkout. On a manual run (no tag) it only prints the version.
+inputs:
+  app:
+    description: App name, used in the title of the release (e.g. fixplor)
+    required: true
+  body:
+    description: Text put before the generated release notes (optional)
+    default: ''
+  token:
+    description: Token that can create releases
+    default: ${{ github.token }}
+outputs:
+  version:
+    description: The version (1.2.3, no leading v)
+    value: ${{ steps.version.outputs.version }}
+  release-id:
+    description: The id of the draft release (empty on a manual run). Give it to tauri-action as releaseId
+    value: ${{ steps.create.outputs.release-id }}
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      env:
+        TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      run: |
+        VERSION=$(node "${{ github.action_path }}/../../../scripts/release-version.mjs" check "$TAG")
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+    - id: create
+      if: github.ref_type == 'tag'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        APP: ${{ inputs.app }}
+        BODY: ${{ inputs.body }}
+        TAG: ${{ github.ref_name }}
+      run: |
+        ID=$(bash "${{ github.action_path }}/../../../scripts/release-create-draft.sh" "$TAG" "$APP $TAG" "${{ github.repository }}" "$BODY")
+        echo "release-id=$ID" >> "$GITHUB_OUTPUT"

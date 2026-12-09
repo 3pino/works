@@ -1,0 +1,34 @@
+name: Release - build latest.json and publish
+description: >
+  Last step of an app release (docs/release.md). Builds latest.json from the .sig files of the draft release, attaches it,
+  and publishes the draft as the latest release. Put it after every build job (needs: [...]). No checkout is needed.
+inputs:
+  app:
+    description: App name, as in the file names of the release (e.g. fixplor)
+    required: true
+  version:
+    description: The version (1.2.3), from the release-create action
+    required: true
+  token:
+    description: Token that can edit releases
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Build latest.json and attach it
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        APP: ${{ inputs.app }}
+        VERSION: ${{ inputs.version }}
+        TAG: ${{ github.ref_name }}
+      run: |
+        bash "${{ github.action_path }}/../../../scripts/release-latest-json.sh" "$TAG" "$VERSION" "${{ github.repository }}" "$APP"
+        jq -e --arg v "$VERSION" '.version == $v and (.platforms | length) == 5' latest.json
+        gh release upload "$TAG" latest.json --clobber --repo "${{ github.repository }}"
+    - name: Publish (the draft becomes the latest release)
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        TAG: ${{ github.ref_name }}
+      run: gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false --latest

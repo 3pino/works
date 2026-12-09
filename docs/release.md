@@ -1,45 +1,107 @@
 # アプリを GitHub Releases で出す
 
 3pino Works のデスクトップ・Android アプリは、GitHub Releases で配る。ストアには出さない。
-実際の手順は各アプリの `docs/release.md` と `.github/workflows/release.yml` に書き、ここには**共通の形**だけを書く。
+共通の手順は、このリポジトリの**アクション**と**ツール**にまとめてある。アプリの `release.yml` は、それを呼ぶ形にして、アプリ固有の部分（ビルドの設定・同梱物の確認・サーバーなど）だけを持つ。
+アプリ固有の手順は、各アプリの `CONTRIBUTING.md` と `docs/release.md` に書く。
 
 ## 流れ
 
 タグ `vX.Y.Z` を push すると、`release.yml` が次を行う。公開は**最後の 1 回だけ**。
 
-1. **版の照合**: タグと、各設定ファイル（`tauri.conf.json`・`package.json`・`Cargo.toml`）の版がそろっているか。違えば止める
-2. **下書きのリリースを作る**: 作成時のレスポンスから ID を受け取る（下書きはタグで検索できないことがあるため）
-3. **ビルド**（Linux・Windows・Android など。並列）: 署名つきで作り、下書きへ載せる
-4. **公開**（`publish`）: 各 `.sig` から `latest.json` を作って添付し、下書きを外して「最新（latest）」にする
+1. **版の照合と、下書きのリリース**（アクション `release-create`）: タグと、`scripts/version-files.txt` に並べた各ファイルの版がそろっているか。違えば止める。そろっていれば、下書きのリリースを作る（作成時のレスポンスから ID を受け取る。下書きはタグで検索できないことがあるため）
+2. **ビルド**（Linux・Windows・Android など。並列）: 署名つきで作り、下書きへ載せる。Android は、アクション `android-apk`
+3. **公開**（アクション `release-publish`）: 各 `.sig` から `latest.json` を作って添付し、下書きを外して「最新（latest）」にする
 
-`latest.json` の無いリリースを、利用者が見ることはない。
+`latest.json` の無いリリースを、利用者が見ることはない。手で動かした（タグではない）ときは、版の照合とビルドだけをして、リリースは作らない。
+
+## 版を上げる
+
+アプリの `scripts/version-files.txt` に、版を持つファイルを 1 行に 1 つ並べる（リポジトリの根からの相対パス。`#` で始まる行はコメント）。`*.json`（最上位の `version`）と `Cargo.toml`（最初の `version = "…"`）を使える。
+
+```text
+# The files that hold the app's version (see 3pino/works docs/release.md)
+app/src-tauri/tauri.conf.json
+app/package.json
+Cargo.toml
+```
+
+```sh
+npx --yes -p github:3pino/works#v0.11.0 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
+git commit -am "v0.3.0" && git push
+git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここから release.yml が動く
+```
+
+同じ一覧を、`release-create`（版の照合）と `release-version bump` が使うので、「上げ忘れ」と「照合の対象の違い」が起きない。`release-version check [vX.Y.Z]` で、手元でも照合できる。
+
+## アクション
+
+どれも `3pino/works/.github/actions/<名前>@<タグ>` で呼ぶ。**タグ（版）で固定**し、`main` を直に読まない。
+
+| アクション | 役目 | 主な入力 |
+| --- | --- | --- |
+| `release-create` | 版の照合と、下書きのリリース。`checkout` のあとに置く | `app`、`body`（任意）。出力 `version`・`release-id` |
+| `android-apk` | 署名つきの APK を作り、タグのときは下書きへ載せる。`checkout`・Node・Java 21・Rust（`aarch64-linux-android`）・`npm ci` のあとに置く | `app`、`version`、`keystore-base64`・`keystore-password`（Secrets）、`key-alias`、`project-path`、`sdk-packages`、`upload-artifact` |
+| `release-publish` | `latest.json` を作って添付し、下書きを外して公開する。`needs` に全ビルドを入れる。`checkout` は要らない | `app`、`version` |
+
+```yaml
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.create.outputs.release-id }}
+      version: ${{ steps.create.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: create
+        uses: 3pino/works/.github/actions/release-create@v0.11.0
+        with:
+          app: fixplor
+
+  android:
+    needs: create-release
+    runs-on: ubuntu-latest
+    steps:
+      # checkout, setup-node, setup-java, rust-toolchain, npm ci ...
+      - uses: 3pino/works/.github/actions/android-apk@v0.11.0
+        with:
+          app: fixplor
+          version: ${{ needs.create-release.outputs.version }}
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+
+  publish:
+    needs: [create-release, desktop, android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: 3pino/works/.github/actions/release-publish@v0.11.0
+        with:
+          app: fixplor
+          version: ${{ needs.create-release.outputs.version }}
+```
+
+デスクトップのビルド（`tauri-apps/tauri-action`）は、アプリごとに設定（作業場所・依存ライブラリ・キャッシュ）が違うので、アプリの `release.yml` に書く。`releaseId` には `release-create` の出力を渡す。
 
 ## 決まり
 
-- **版**: 1.2.3 の形。すべての設定ファイルで同じ値にする。タグは先頭に `v`
-- **名前**: 配布物は `<app>_<版>_amd64.deb`・`<app>_<版>_amd64.AppImage`・`<app>_<版>_x64-setup.exe`。`latest.json` を作るツールがこの名前を前提にする
+- **版**: 1.2.3 の形。`version-files.txt` の全ファイルで同じ値にする。タグは先頭に `v`
+- **名前**: 配布物は `<app>_<版>_amd64.deb`・`<app>_<版>_amd64.AppImage`・`<app>_<版>_x64-setup.exe`・`<app>_<版>_android-arm64.apk`。`latest.json` を作るツールと、アプリの更新（`apk-updater`）がこの名前を前提にする
 - **更新の署名**: Tauri の更新用の鍵（minisign）。公開鍵は `tauri.conf.json` の `plugins.updater.pubkey`。秘密鍵は Secrets `TAURI_SIGNING_PRIVATE_KEY`・`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
 - **鍵をなくす・変えると、配った利用者へ更新を届けられない**。控えをリポジトリの外の安全な場所に持つ
-- **各ビルドのジョブは `latest.json` を書かない**（`uploadUpdaterJson: false`）。`publish` で 1 回だけ作る
+- **各ビルドのジョブは `latest.json` を書かない**（`uploadUpdaterJson: false`）。`release-publish` で 1 回だけ作る
 - **「最新」はアプリのリリースだけ**。プラグインなど別のリリースは `--latest=false` で作る。`releases/latest/download/latest.json` が見つからなくなるため
-- **Android**: 署名つきの APK を載せる。同じ鍵でないとアップデートとして入らない。鍵は Secrets（`ANDROID_KEYSTORE_BASE64`・`ANDROID_KEYSTORE_PASSWORD`）
+- **Android**: 署名つきの APK を載せる。同じ鍵でないとアップデートとして入らない。鍵は Secrets（`ANDROID_KEYSTORE_BASE64`・`ANDROID_KEYSTORE_PASSWORD`、別名を変えるなら `ANDROID_KEY_ALIAS`）。アプリの `gen/android/app/build.gradle.kts` は、`<APP>_KEYSTORE`・`<APP>_KEYSTORE_PASSWORD`・`<APP>_KEY_ALIAS`（`APP` は大文字のアプリ名）の環境変数から署名の設定を読む。`android-apk` が、この環境変数を設定する
 - **Windows のコード署名はしていない**（SmartScreen の警告が出る）。更新の署名とは別
 - **古い glibc でも動かす**: Linux は古めの Ubuntu（`ubuntu-22.04`）でビルドする
+- **GitHub Actions の版**: `checkout`・`setup-node`・`setup-java` などは、最新の版にそろえる（アプリごとにずらさない）
 
 ## ツール
 
-- [`scripts/release-latest-json.sh`](../scripts/release-latest-json.sh) `<TAG> <VERSION> <REPO> <APP>`
-
-  ```yaml
-  - run: |
-      set -euo pipefail
-      curl -fsSL https://raw.githubusercontent.com/3pino/works/v0.1.1/scripts/release-latest-json.sh -o "$RUNNER_TEMP/release-latest-json.sh"
-      bash "$RUNNER_TEMP/release-latest-json.sh" "$TAG" "$VERSION" "${{ github.repository }}" fixplor
-      jq -e --arg v "$VERSION" '.version == $v and (.platforms | length) == 5' latest.json
-      gh release upload "$TAG" latest.json --clobber --repo ${{ github.repository }}
-  ```
-
-  取り込むときは、**タグ（版）で固定**する。`main` を直に読まない。
+- [`scripts/release-version.mjs`](../scripts/release-version.mjs)（`release-version bump <X.Y.Z>`・`release-version check [<vX.Y.Z>]`）: 上の「版を上げる」
+- [`scripts/release-create-draft.sh`](../scripts/release-create-draft.sh) `<TAG> <NAME> <REPO> [BODY]`: 下書きを作って、ID を出す
+- [`scripts/release-latest-json.sh`](../scripts/release-latest-json.sh) `<TAG> <VERSION> <REPO> <APP>`: 下書きの `.sig` から `latest.json` を作る
+- [`scripts/retry-transient.sh`](../scripts/retry-transient.sh) `<command> [args...]`: Maven の 429 など一時的な失敗のときだけ、待ってやり直す（`android-apk` が使う）
 
 ## 出したあとの確認
 

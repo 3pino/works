@@ -21,6 +21,16 @@
 
 - [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、Android で APK を取ってインストーラーを開く `apk-updater`（disnans・fixplor・offsave）と、操作の合図の振動の `haptics`（disnans・fixplor）
 
+## アクション（GitHub Actions）
+
+リリースの共通の手順。詳しくは [docs/release.md](docs/release.md)。`3pino/works/.github/actions/<名前>@<タグ>` で呼ぶ。
+
+| アクション | 役目 |
+| --- | --- |
+| [release-create](.github/actions/release-create/action.yml) | 版の照合と、下書きのリリース |
+| [android-apk](.github/actions/android-apk/action.yml) | 署名つきの APK を作って、下書きへ載せる |
+| [release-publish](.github/actions/release-publish/action.yml) | `latest.json` を作って、下書きを公開する |
+
 ## 文書
 
 - [docs/packages.md](docs/packages.md): 共通パッケージの早見表と、どこに置くか
@@ -31,6 +41,8 @@
 
 | ツール | 使い方 |
 | --- | --- |
+| [scripts/release-version.mjs](scripts/release-version.mjs) | 版を持つファイル（アプリの `scripts/version-files.txt`）をそろえて上げる（`bump`）・タグと照合する（`check`） |
+| [scripts/release-create-draft.sh](scripts/release-create-draft.sh) | 下書きのリリースを作って、ID を出す |
 | [scripts/release-latest-json.sh](scripts/release-latest-json.sh) | リリースの `.sig` から Tauri の `latest.json` を作る |
 | [scripts/make-app-icons.mjs](scripts/make-app-icons.mjs) | 線画の `icon.svg` と `--hue` から、アプリアイコン一式とファビコンを作る（`inkscape` が要る） |
 | [scripts/check-docs.mjs](scripts/check-docs.mjs) | Markdown の相対リンクとアンカーを検査する |
