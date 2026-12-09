@@ -8,6 +8,9 @@
 // The files are listed in scripts/version-files.txt of the repository (one path per line, relative to the
 // repository root; lines starting with # are comments). Supported: *.json (top-level "version") and Cargo.toml
 // (the first `version = "..."` line, i.e. [package] or [workspace.package]).
+// `bump` then runs `cargo update --workspace` next to each listed Cargo.toml (in the nearest directory that has a Cargo.lock).
+// A Cargo.lock that holds the version of a path dependency, without its Cargo.toml being listed, is added with a line
+// `lock <directory>` (e.g. `lock app/src-tauri`).
 // The tag is pushed after the commit: bump, commit, then `git tag -a vX.Y.Z`.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -18,12 +21,23 @@ export const LIST_PATH = 'scripts/version-files.txt';
 export const VERSION = /^\d+\.\d+\.\d+$/;
 const CARGO_VERSION = /^version\s*=\s*"([^"]*)"/m;
 
-/** Parses the list of files (blank lines and # comments skipped). */
-export function parseFileList(text) {
+const LOCK_LINE = /^lock\s+(\S+)$/;
+
+function listLines(text) {
   return text
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '' && !line.startsWith('#'));
+}
+
+/** Parses the list of files (blank lines, # comments and `lock <dir>` lines skipped). */
+export function parseFileList(text) {
+  return listLines(text).filter((line) => !LOCK_LINE.test(line));
+}
+
+/** The directories given with `lock <dir>` lines. */
+export function parseLockLines(text) {
+  return listLines(text).flatMap((line) => LOCK_LINE.exec(line)?.slice(1) ?? []);
 }
 
 function kindOf(path) {
@@ -70,12 +84,13 @@ export function versionProblems(entries, expected) {
 function loadList(root) {
   const listFile = join(root, LIST_PATH);
   if (!existsSync(listFile)) throw new Error(`${LIST_PATH} not found (list the files that hold the version)`);
-  const paths = parseFileList(readFileSync(listFile, 'utf8'));
+  const text = readFileSync(listFile, 'utf8');
+  const paths = parseFileList(text);
   if (paths.length === 0) throw new Error(`${LIST_PATH} lists no file`);
-  return paths;
+  return { paths, locks: parseLockLines(text) };
 }
 
-function readAll(root, paths) {
+function readAll(root, { paths }) {
   return paths.map((path) => {
     const file = join(root, path);
     if (!existsSync(file)) throw new Error(`${path}: file not found`);
@@ -112,13 +127,13 @@ function cargoUpdate(root, dir) {
 
 function bump(root, version) {
   if (!VERSION.test(version)) throw new Error('the version must look like 1.2.3');
-  const paths = loadList(root);
+  const { paths, locks } = loadList(root);
   for (const path of paths) {
     const file = join(root, path);
     writeFileSync(file, writeVersion(path, readFileSync(file, 'utf8'), version));
   }
   console.log(`Set the version to ${version} in:\n${paths.map((p) => `  ${p}`).join('\n')}`);
-  for (const dir of lockDirs(root, paths)) {
+  for (const dir of [...new Set([...lockDirs(root, paths), ...locks])]) {
     console.log(`Refreshing ${posix.join(dir, 'Cargo.lock')}`);
     cargoUpdate(root, dir);
   }

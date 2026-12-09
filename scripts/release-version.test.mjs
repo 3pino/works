@@ -6,12 +6,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { lockDirs, parseFileList, readVersion, versionProblems, writeVersion } from './release-version.mjs';
+import { lockDirs, parseFileList, parseLockLines, readVersion, versionProblems, writeVersion } from './release-version.mjs';
 
 const script = fileURLToPath(new URL('./release-version.mjs', import.meta.url));
 
 test('parseFileList: skips comments and blank lines', () => {
   assert.deepEqual(parseFileList('# files\n\napp/package.json\n  Cargo.toml  \n'), ['app/package.json', 'Cargo.toml']);
+});
+
+test('lock lines: kept apart from the files', () => {
+  const text = '# c\nCargo.toml\nlock app/src-tauri\n';
+  assert.deepEqual(parseFileList(text), ['Cargo.toml']);
+  assert.deepEqual(parseLockLines(text), ['app/src-tauri']);
 });
 
 test('readVersion: json (top-level) and Cargo.toml (first version line)', () => {

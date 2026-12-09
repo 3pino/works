@@ -16,13 +16,14 @@
 
 ## 版を上げる
 
-アプリの `scripts/version-files.txt` に、版を持つファイルを 1 行に 1 つ並べる（リポジトリの根からの相対パス。`#` で始まる行はコメント）。`*.json`（最上位の `version`）と `Cargo.toml`（最初の `version = "…"`）を使える。
+アプリの `scripts/version-files.txt` に、版を持つファイルを 1 行に 1 つ並べる（リポジトリの根からの相対パス。`#` で始まる行はコメント）。`*.json`（最上位の `version`）と `Cargo.toml`（最初の `version = "…"`）を使える。`bump` は、一覧の `Cargo.toml` の近くの `Cargo.lock` も更新する。`Cargo.toml` は一覧に無いが、版を記録している `Cargo.lock` があるときは、`lock <ディレクトリ>` の行で足す。
 
 ```text
 # The files that hold the app's version (see 3pino/works docs/release.md)
 app/src-tauri/tauri.conf.json
 app/package.json
 Cargo.toml
+lock app/src-tauri
 ```
 
 ```sh
