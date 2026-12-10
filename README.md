@@ -1,6 +1,6 @@
 # 3pino Works
 
-**3pino Works** の一覧とルール。
+**3pino Works** の一覧。
 
 ## アプリ
 
@@ -8,14 +8,15 @@
 | --- | --- |
 | [disnans](https://github.com/3pino/disnans) | Discord代替のSNS |
 | [fixplor](https://github.com/3pino/fixplor) | ファイルエクスプローラー |
+| [kakiume](https://github.com/3pino/kakiume) | 日本語 IME（Windows の TSF・Linux の fcitx5）と、辞書・設定を編集するツール。Android は無い |
 | [offsave](https://github.com/3pino/offsave) | 友達どうしで、お互いのスクリーンタイムを見守るアプリ |
-| [pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐（neptuel の後継）、Shizuku でのアプリのインストールと更新。通知の配達・デバイスどうしのやり取りはこれから。GPL-3.0 |
+| [pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐、Shizuku でのアプリのインストールと更新。通知の配達・デバイスどうしのやり取りはこれから。GPL-3.0 |
 
 ## サーバー
 
 | サーバー | 役目 |
 | --- | --- |
-| [pino-works-server](https://github.com/3pino/pino-works-server) | 3Pino Works Server: 各アプリのサーバー（disnans・offsave）を 1 つにまとめたもの。pinohub の土台にもする |
+| [pino-works-server](https://github.com/3pino/pino-works-server) | 3pino Works Server |
 
 ## 共通パッケージ
 
@@ -26,7 +27,7 @@
 
 ## 共通の Tauri プラグイン（Rust・Kotlin）
 
-- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、Android で APK を取ってインストーラーを開く `apk-updater`（disnans・fixplor・offsave・pinohub）と、操作の合図の振動の `haptics`（disnans・fixplor）
+- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、`apk-updater`, `haptics`
 
 ## アクション（GitHub Actions）
 
@@ -55,7 +56,7 @@
 | [scripts/check-docs.mjs](scripts/check-docs.mjs) | Markdown の相対リンクとアンカーを検査する |
 | [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す |
 | [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino の共通リポジトリと `actions/*` の固定が、最新の版かを確かめる（`--fix` で書き換える） |
-| [scripts/retry-transient.sh](scripts/retry-transient.sh) | 一時的な失敗（今は 429）だけ、待ってやり直す |
+| [scripts/retry-transient.sh](scripts/retry-transient.sh) | 一時的な失敗（429）を待ってやり直す |
 
 
 ## ライセンス

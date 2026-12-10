@@ -25,8 +25,15 @@
 - `package.json` の `icons` に、タグで固定して書く:
 
   ```json
-  "icons": "npx --yes -p github:3pino/works#v0.12.0 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
+  "icons": "npx --yes -p github:3pino/works#v0.13.0 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
   ```
+
+- アプリのアイコンとファビコン（`public/icon.svg`）は、`make-app-icons` の色のままにする（アプリごとに明るさを変えない）
+- それ以外のアイコン（kakiume の IME の状態表示など）は、アプリのスクリプトで作り、`icons` の後ろにつなぐ
+
+## GitHub Actions
+
+- Ubuntu は `ubuntu-26.04`（2027 年度末まで）。`ubuntu-latest` は使わない。サーバー（pino-works-server）だけ `ubuntu-22.04`（[release.md](release.md) の「決まり」）
 
 ## ツールの呼び方
 

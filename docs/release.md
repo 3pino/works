@@ -1,6 +1,6 @@
 # アプリを GitHub Releases で出す
 
-3pino Works のデスクトップ・Android アプリは、GitHub Releases で配る。ストアには出さない。
+3pino Works のアプリ（デスクトップ・Android）は、GitHub Releases で配る。ストアには出さない。出す OS・形式はアプリごとに違う（kakiume は Android も AppImage も無い）。
 共通の手順は、このリポジトリの**アクション**と**ツール**にまとめてある。アプリの `release.yml` は、それを呼ぶ形にして、アプリ固有の部分（ビルドの設定・同梱物の確認・サーバーなど）だけを持つ。
 アプリ固有の手順は、各アプリの `CONTRIBUTING.md` と `docs/release.md` に書く。
 
@@ -9,14 +9,14 @@
 タグ `vX.Y.Z` を push すると、`release.yml` が次を行う。公開は**最後の 1 回だけ**。
 
 1. **版の照合と、下書きのリリース**（アクション `release-create`）: タグと、`scripts/version-files.txt` に並べた各ファイルの版がそろっているか。違えば止める。そろっていれば、下書きのリリースを作る（作成時のレスポンスから ID を受け取る。下書きはタグで検索できないことがあるため）
-2. **ビルド**（Linux・Windows・Android など。並列）: 署名つきで作り、下書きへ載せる。Android は、アクション `android-apk`
-3. **公開**（アクション `release-publish`）: 各 `.sig` から `latest.json` を作って添付し、下書きを外して「最新（latest）」にする
+2. **ビルド**（Linux・Windows・Android など。並列）: 署名つきで作り、下書きへ載せる。Android があるアプリは、アクション `android-apk`
+3. **公開**（アクション `release-publish`）: アプリが出す形式（`bundles`）の `.sig` から `latest.json` を作って添付し、下書きを外して「最新（latest）」にする
 
 `latest.json` の無いリリースを、利用者が見ることはない。手で動かした（タグではない）ときは、版の照合とビルドだけをして、リリースは作らない。
 
 ## 版を上げる
 
-アプリの `scripts/version-files.txt` に、版を持つファイルを 1 行に 1 つ並べる（リポジトリの根からの相対パス。`#` で始まる行はコメント）。`*.json`（最上位の `version`）と `Cargo.toml`（最初の `version = "…"`）を使える。`bump` は、一覧の `Cargo.toml` の近くの `Cargo.lock` も更新する。`Cargo.toml` は一覧に無いが、版を記録している `Cargo.lock` があるときは、`lock <ディレクトリ>` の行で足す。
+アプリの `scripts/version-files.txt` に、版を持つファイルを 1 行に 1 つ並べる（リポジトリの根からの相対パス。`#` で始まる行はコメント）。`*.json`（最上位の `version`。`package-lock.json` は、根のパッケージの `packages[""].version` も）と `Cargo.toml`（最初の `version = "…"`）を使える。`bump` は、一覧の `Cargo.toml` の近くの `Cargo.lock` も更新する。`Cargo.toml` は一覧に無いが、版を記録している `Cargo.lock` があるときは、`lock <ディレクトリ>` の行で足す。
 
 ```text
 # The files that hold the app's version (see 3pino/works docs/release.md)
@@ -27,12 +27,12 @@ lock app/src-tauri
 ```
 
 ```sh
-npx --yes -p github:3pino/works#v0.12.0 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
+npx --yes -p github:3pino/works#v0.13.0 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
 git commit -am "v0.3.0" && git push
 git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここから release.yml が動く
 ```
 
-同じ一覧を、`release-create`（版の照合）と `release-version bump` が使うので、「上げ忘れ」と「照合の対象の違い」が起きない。`release-version check [vX.Y.Z]` で、手元でも照合できる。
+同じ一覧を、`release-create`（版の照合）と `release-version bump` が使うので、「上げ忘れ」と「照合の対象の違い」が起きない。`release-version check [vX.Y.Z]` で、手元でも照合できる。タグを付けない `release-version check` は、一覧のファイルどうしの版がそろっているかを確かめる（CI で使う）。
 
 ## アクション
 
@@ -47,23 +47,23 @@ git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここ�
 ```yaml
 jobs:
   create-release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     outputs:
       release_id: ${{ steps.create.outputs.release-id }}
       version: ${{ steps.create.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - id: create
-        uses: 3pino/works/.github/actions/release-create@v0.12.0
+        uses: 3pino/works/.github/actions/release-create@v0.13.0
         with:
           app: fixplor
 
   android:
     needs: create-release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       # checkout, setup-node, setup-java, rust-toolchain, npm ci ...
-      - uses: 3pino/works/.github/actions/android-apk@v0.12.0
+      - uses: 3pino/works/.github/actions/android-apk@v0.13.0
         with:
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
@@ -74,15 +74,35 @@ jobs:
   publish:
     needs: [create-release, desktop, android]
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: 3pino/works/.github/actions/release-publish@v0.12.0
+      - uses: 3pino/works/.github/actions/release-publish@v0.13.0
         with:
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
 ```
 
 デスクトップのビルド（`tauri-apps/tauri-action`）は、アプリごとに設定（作業場所・依存ライブラリ・キャッシュ）が違うので、アプリの `release.yml` に書く。`releaseId` には `release-create` の出力を渡す。
+
+`tauri-action` を使わず、自分でビルドして載せてもよい（kakiume: IME 本体の C++・Rust と、ツールの Tauri を合わせて 1 つの `.deb`・インストーラーにする）。そのときも、配布物と `.sig` を下の「名前」で下書きへ載せれば（`gh release upload <タグ> <ファイル>`）、`release-publish` がそのまま使える。
+
+### 出す形式が違うアプリ
+
+`release-publish` の `bundles` に、アプリが出す形式を並べる（`appimage`・`deb`・`nsis`。既定は 3 つとも）。並べた形式の `.sig` が無ければ、公開を止める。
+
+| `bundles` | `latest.json` の platform |
+| --- | --- |
+| `appimage` | `linux-x86_64`・`linux-x86_64-appimage` |
+| `deb` | `linux-x86_64-deb` |
+| `nsis` | `windows-x86_64`・`windows-x86_64-nsis` |
+
+```yaml
+      - uses: 3pino/works/.github/actions/release-publish@v0.13.0
+        with:
+          app: kakiume
+          version: ${{ needs.create-release.outputs.version }}
+          bundles: deb nsis   # IME はシステムへ入れるので、AppImage は出さない
+```
 
 ## 決まり
 
@@ -94,14 +114,14 @@ jobs:
 - **「最新」はアプリのリリースだけ**。プラグインなど別のリリースは `--latest=false` で作る。`releases/latest/download/latest.json` が見つからなくなるため
 - **Android**: 署名つきの APK を載せる。同じ鍵でないとアップデートとして入らない。鍵は Secrets（`ANDROID_KEYSTORE_BASE64`・`ANDROID_KEYSTORE_PASSWORD`、別名を変えるなら `ANDROID_KEY_ALIAS`）。アプリの `gen/android/app/build.gradle.kts` は、`<APP>_KEYSTORE`・`<APP>_KEYSTORE_PASSWORD`・`<APP>_KEY_ALIAS`（`APP` は大文字のアプリ名）の環境変数から署名の設定を読む。`android-apk` が、この環境変数を設定する
 - **Windows のコード署名はしていない**（SmartScreen の警告が出る）。更新の署名とは別
-- **古い glibc でも動かす**: Linux は古めの Ubuntu（`ubuntu-22.04`）でビルドする
+- **Ubuntu の版**: GitHub Actions の Ubuntu は、アプリのビルド・CI とも `ubuntu-26.04`（2027 年度末まで）。`ubuntu-latest` は使わない（版がずれる）。Linux の配布物は Ubuntu 26.04 以降向けになる（ビルドした環境の glibc より古い環境では動かない）。サーバー（pino-works-server）だけは例外で、`ubuntu-22.04`
 - **GitHub Actions の版**: `checkout`・`setup-node`・`setup-java` などは、最新の版にそろえる（アプリごとにずらさない）。[conventions.md](conventions.md) の `check-pins` で確かめる。リリースする前にも実行する
 
 ## ツール
 
 - [`scripts/release-version.mjs`](../scripts/release-version.mjs)（`release-version bump <X.Y.Z>`・`release-version check [<vX.Y.Z>]`）: 上の「版を上げる」
 - [`scripts/release-create-draft.sh`](../scripts/release-create-draft.sh) `<TAG> <NAME> <REPO> [BODY]`: 下書きを作って、ID を出す
-- [`scripts/release-latest-json.sh`](../scripts/release-latest-json.sh) `<TAG> <VERSION> <REPO> <APP>`: 下書きの `.sig` から `latest.json` を作る
+- [`scripts/release-latest-json.sh`](../scripts/release-latest-json.sh) `<TAG> <VERSION> <REPO> <APP> [BUNDLES]`: 下書きの `.sig` から `latest.json` を作る（`BUNDLES` は「出す形式が違うアプリ」の `bundles`）
 - [`scripts/retry-transient.sh`](../scripts/retry-transient.sh) `<command> [args...]`: Maven の 429 など一時的な失敗のときだけ、待ってやり直す（`android-apk` が使う）
 
 ## 出したあとの確認
@@ -110,4 +130,4 @@ jobs:
 curl -sL https://github.com/3pino/<app>/releases/latest/download/latest.json | jq '.version, (.platforms | keys)'
 ```
 
-期待する版と 5 つの platform が出れば、アプリはこの版を見つけられる。
+期待する版と、アプリが出す形式の platform（既定の 3 つなら 5 つ）が出れば、アプリはこの版を見つけられる。

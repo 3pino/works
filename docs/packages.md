@@ -39,6 +39,10 @@ graph LR
   p --> ui
   p --> ds
 
+  k([kakiume]) --> app
+  k --> ui
+  k --> ds
+
   explorer --> app
   explorer --> ui
   viewer --> app
