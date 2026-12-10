@@ -35,6 +35,10 @@ graph LR
   o --> ui
   o --> ds
 
+  p([pinohub]) --> app
+  p --> ui
+  p --> ds
+
   explorer --> app
   explorer --> ui
   viewer --> app

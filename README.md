@@ -9,6 +9,7 @@
 | [disnans](https://github.com/3pino/disnans) | Discord代替のSNS |
 | [fixplor](https://github.com/3pino/fixplor) | ファイルエクスプローラー |
 | [offsave](https://github.com/3pino/offsave) | 友達どうしで、お互いのスクリーンタイムを見守るアプリ |
+| [pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐（neptuel の後継）、Shizuku でのアプリのインストールと更新。通知の配達・デバイスどうしのやり取りはこれから。GPL-3.0 |
 
 ## 共通パッケージ
 
@@ -19,7 +20,7 @@
 
 ## 共通の Tauri プラグイン（Rust・Kotlin）
 
-- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、Android で APK を取ってインストーラーを開く `apk-updater`（disnans・fixplor・offsave）と、操作の合図の振動の `haptics`（disnans・fixplor）
+- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、Android で APK を取ってインストーラーを開く `apk-updater`（disnans・fixplor・offsave・pinohub）と、操作の合図の振動の `haptics`（disnans・fixplor）
 
 ## アクション（GitHub Actions）
 
