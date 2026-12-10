@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { lockDirs, parseFileList, parseLockLines, readVersion, versionProblems, writeVersion } from './release-version.mjs';
+import { isBeta, lockDirs, parseFileList, parseLockLines, readVersion, VERSION, versionProblems, writeVersion } from './release-version.mjs';
 
 const script = fileURLToPath(new URL('./release-version.mjs', import.meta.url));
 
@@ -132,6 +132,34 @@ test('cli bump: writes every file, and the result passes check', () => {
     assert.match(readFileSync(join(dir, 'Cargo.toml'), 'utf8'), /version = "0\.2\.0"/);
     assert.equal(readFileSync(join(dir, 'package-lock.json'), 'utf8'), npmLock('0.2.0', '0.2.0').replace('"node_modules/x": { "version": "0.2.0" }', '"node_modules/x": { "version": "0.1.0" }'));
     assert.equal(run(dir, 'check', 'v0.2.0').status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('beta versions: X.Y.Z-beta.N only', () => {
+  for (const v of ['1.2.3', '0.2.0-beta.1', '0.2.0-beta.12']) assert.ok(VERSION.test(v), v);
+  for (const v of ['1.2', '0.2.0-beta', '0.2.0-rc.1', '0.2.0-beta.1.2', 'v0.2.0']) assert.ok(!VERSION.test(v), v);
+  assert.ok(isBeta('0.2.0-beta.1'));
+  assert.ok(!isBeta('0.2.0'));
+});
+
+test('cli bump and check: a beta', () => {
+  const dir = repo({
+    'scripts/version-files.txt': 'package.json\nCargo.toml\n',
+    'package.json': '{\n  "name": "a",\n  "version": "0.1.0"\n}\n',
+    'Cargo.toml': '[package]\nname = "a"\nversion = "0.1.0"\n',
+  });
+  try {
+    assert.equal(run(dir, 'bump', '0.2.0-rc.1').status, 1);
+    const done = run(dir, 'bump', '0.2.0-beta.1');
+    assert.equal(done.status, 0, done.stderr);
+    assert.match(readFileSync(join(dir, 'Cargo.toml'), 'utf8'), /version = "0\.2\.0-beta\.1"/);
+    const ok = run(dir, 'check', 'v0.2.0-beta.1');
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(ok.stdout.trim(), '0.2.0-beta.1');
+    assert.equal(run(dir, 'check', 'v0.2.0').status, 1);
+    assert.equal(run(dir, 'check', 'v0.2.0-rc.1').status, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

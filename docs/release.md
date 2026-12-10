@@ -27,12 +27,22 @@ lock app/src-tauri
 ```
 
 ```sh
-npx --yes -p github:3pino/works#v0.13.2 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
+npx --yes -p github:3pino/works#v0.14.0 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
 git commit -am "v0.3.0" && git push
 git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここから release.yml が動く
 ```
 
 同じ一覧を、`release-create`（版の照合）と `release-version bump` が使うので、「上げ忘れ」と「照合の対象の違い」が起きない。`release-version check [vX.Y.Z]` で、手元でも照合できる。タグを付けない `release-version check` は、一覧のファイルどうしの版がそろっているかを確かめる（CI で使う）。
+
+## ベータ版
+
+版を `X.Y.Z-beta.N`（例 `0.3.0-beta.1`）にすると、ベータ版として出る。手順は同じ（`release-version bump 0.3.0-beta.1`、タグ `v0.3.0-beta.1`）。
+
+- 下書きも公開も**プレリリース**になり、「最新」にはならない。`releases/latest`（とその `latest.json`）は、前の正式版から変わらない。なので、各アプリの更新確認には出ない
+- 入れるのは pinohub から（「アプリ」→「ベータ版」をオン。`releases.atom` でプレリリースを見つける）
+- 版の並びは semver: `0.3.0-beta.1` < `0.3.0-beta.2` < `0.3.0`。ベータ版を入れた人にも、正式版 `0.3.0` が更新として出る
+- Android の versionCode は `-beta.N` を見ない（ベータ版と正式版で同じ）。上書きのインストールはできる
+- `beta` 以外（`rc`・`alpha`）や、`+` のビルド情報は使わない
 
 ## アクション
 
@@ -42,7 +52,7 @@ git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここ�
 | --- | --- | --- |
 | `release-create` | 版の照合と、下書きのリリース。`checkout` のあとに置く | `app`、`body`（任意）。出力 `version`・`release-id` |
 | `android-apk` | 署名つきの APK を作り、タグのときは下書きへ載せる。`checkout`・Node・Java 21・Rust（`aarch64-linux-android`）・`npm ci` のあとに置く | `app`、`version`、`keystore-base64`・`keystore-password`（Secrets）、`key-alias`、`project-path`、`sdk-packages`、`upload-artifact` |
-| `release-publish` | `latest.json` を作って添付し、下書きを外して公開する。`needs` に全ビルドを入れる。`checkout` は要らない | `app`、`version` |
+| `release-publish` | `latest.json` を作って添付し、下書きを外して公開する（ベータ版はプレリリースとして）。`needs` に全ビルドを入れる。`checkout` は要らない | `app`、`version` |
 
 ```yaml
 jobs:
@@ -54,7 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: create
-        uses: 3pino/works/.github/actions/release-create@v0.13.2
+        uses: 3pino/works/.github/actions/release-create@v0.14.0
         with:
           app: fixplor
 
@@ -63,7 +73,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       # checkout, setup-node, setup-java, rust-toolchain, npm ci ...
-      - uses: 3pino/works/.github/actions/android-apk@v0.13.2
+      - uses: 3pino/works/.github/actions/android-apk@v0.14.0
         with:
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
@@ -76,7 +86,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
     steps:
-      - uses: 3pino/works/.github/actions/release-publish@v0.13.2
+      - uses: 3pino/works/.github/actions/release-publish@v0.14.0
         with:
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
@@ -97,7 +107,7 @@ jobs:
 | `nsis` | `windows-x86_64`・`windows-x86_64-nsis` |
 
 ```yaml
-      - uses: 3pino/works/.github/actions/release-publish@v0.13.2
+      - uses: 3pino/works/.github/actions/release-publish@v0.14.0
         with:
           app: kakiume
           version: ${{ needs.create-release.outputs.version }}
@@ -106,7 +116,7 @@ jobs:
 
 ## 決まり
 
-- **版**: 1.2.3 の形。`version-files.txt` の全ファイルで同じ値にする。タグは先頭に `v`
+- **版**: 1.2.3 の形（ベータ版は 1.2.3-beta.1）。`version-files.txt` の全ファイルで同じ値にする。タグは先頭に `v`
 - **名前**: 配布物は `<app>_<版>_amd64.deb`・`<app>_<版>_amd64.AppImage`・`<app>_<版>_x64-setup.exe`・`<app>_<版>_android-arm64.apk`。`latest.json` を作るツールと、アプリの更新（`apk-updater`）がこの名前を前提にする
 - **更新の署名**: Tauri の更新用の鍵（minisign）。公開鍵は `tauri.conf.json` の `plugins.updater.pubkey`。秘密鍵は Secrets `TAURI_SIGNING_PRIVATE_KEY`・`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
 - **鍵をなくす・変えると、配った利用者へ更新を届けられない**。控えをリポジトリの外の安全な場所に持つ

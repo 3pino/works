@@ -1,7 +1,8 @@
 name: Release - build latest.json and publish
 description: >
   Last step of an app release (docs/release.md). Builds latest.json from the .sig files of the draft release, attaches it,
-  and publishes the draft as the latest release. Put it after every build job (needs: [...]). No checkout is needed.
+  and publishes the draft as the latest release (a beta, X.Y.Z-beta.N: as a pre-release, never the latest).
+  Put it after every build job (needs: [...]). No checkout is needed.
 inputs:
   app:
     description: App name, as in the file names of the release (e.g. fixplor)
@@ -33,9 +34,16 @@ runs:
         jq -e --arg v "$VERSION" '.version == $v and (.platforms | length) > 0' latest.json
         jq '.platforms | keys' latest.json
         gh release upload "$TAG" latest.json --clobber --repo "${{ github.repository }}"
-    - name: Publish (the draft becomes the latest release)
+    - name: Publish (the draft becomes the latest release; a beta, a pre-release)
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
+        VERSION: ${{ inputs.version }}
         TAG: ${{ github.ref_name }}
-      run: gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false --latest
+      run: |
+        if [[ $VERSION == *-* ]]; then
+          # releases/latest (and its latest.json, which the apps update from) stays on the last release
+          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false --prerelease --latest=false
+        else
+          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false --latest
+        fi

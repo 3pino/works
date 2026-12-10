@@ -37,6 +37,14 @@ test('creates a draft with generated notes and prints the id', () => {
   assert.ok(r.ghArgs.includes('name=fixplor v0.3.0'));
   assert.ok(r.ghArgs.includes('draft=true'));
   assert.ok(!r.ghArgs.some((a) => a.startsWith('body=')), 'no body unless given');
+  assert.ok(!r.ghArgs.includes('prerelease=true'), 'a release, not a pre-release');
+});
+
+test('a beta tag makes a pre-release', () => {
+  const r = run(['v0.3.0-beta.1', 'fixplor v0.3.0-beta.1', '3pino/fixplor'], '7');
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.ghArgs.includes('prerelease=true'));
+  assert.ok(r.ghArgs.includes('draft=true'));
 });
 
 test('passes the body when given', () => {

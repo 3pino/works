@@ -2,6 +2,7 @@
 // Keeps the app's version in one list of files (no dependencies). Run from the repository root.
 //
 //   release-version bump <X.Y.Z>   write the version to every listed file, then refresh Cargo.lock
+//                                  (a beta: X.Y.Z-beta.N, published as a pre-release; docs/release.md)
 //   release-version check <TAG>    fail unless every listed file has the version of the tag (vX.Y.Z); prints X.Y.Z
 //   release-version check          no tag (a manual run, CI): fail unless every listed file has the same version; prints it
 //
@@ -19,7 +20,10 @@ import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const LIST_PATH = 'scripts/version-files.txt';
-export const VERSION = /^\d+\.\d+\.\d+$/;
+export const VERSION = /^\d+\.\d+\.\d+(-beta\.\d+)?$/;
+
+/** A beta (X.Y.Z-beta.N): published as a pre-release, never as the latest release. */
+export const isBeta = (version) => version.includes('-');
 const CARGO_VERSION = /^version\s*=\s*"([^"]*)"/m;
 
 const LOCK_LINE = /^lock\s+(\S+)$/;
@@ -140,7 +144,7 @@ function cargoUpdate(root, dir) {
 }
 
 function bump(root, version) {
-  if (!VERSION.test(version)) throw new Error('the version must look like 1.2.3');
+  if (!VERSION.test(version)) throw new Error('the version must look like 1.2.3 (a beta: 1.2.3-beta.1)');
   const { paths, locks } = loadList(root);
   for (const path of paths) {
     const file = join(root, path);
@@ -162,8 +166,10 @@ function check(root, tag) {
     console.log(entries[0].version);
     return;
   }
-  if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw new Error(`the tag must look like v1.2.3 (got ${tag})`);
   const expected = tag.slice(1);
+  if (!tag.startsWith('v') || !VERSION.test(expected)) {
+    throw new Error(`the tag must look like v1.2.3 or v1.2.3-beta.1 (got ${tag})`);
+  }
   const problems = versionProblems(entries, expected);
   if (problems.length > 0) throw new Error(`the version files do not match the tag ${tag}:\n  ${problems.join('\n  ')}`);
   console.log(expected);
@@ -176,7 +182,7 @@ function main() {
     if (command === 'bump' && arg) bump(root, arg);
     else if (command === 'check') check(root, arg);
     else {
-      console.error('Usage: release-version bump <X.Y.Z> | release-version check [<vX.Y.Z>]');
+      console.error('Usage: release-version bump <X.Y.Z[-beta.N]> | release-version check [<vX.Y.Z[-beta.N]>]');
       process.exit(2);
     }
   } catch (e) {
