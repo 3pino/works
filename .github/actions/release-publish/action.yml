@@ -9,6 +9,11 @@ inputs:
   version:
     description: The version (1.2.3), from the release-create action
     required: true
+  bundles:
+    description: >
+      The bundles the app ships, space separated, from appimage, deb and nsis. Each one must have its .sig in the draft.
+      An app without the AppImage (e.g. kakiume, whose input method goes into the system) gives "deb nsis"
+    default: appimage deb nsis
   token:
     description: Token that can edit releases
     default: ${{ github.token }}
@@ -21,10 +26,12 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
         APP: ${{ inputs.app }}
         VERSION: ${{ inputs.version }}
+        BUNDLES: ${{ inputs.bundles }}
         TAG: ${{ github.ref_name }}
       run: |
-        bash "${{ github.action_path }}/../../../scripts/release-latest-json.sh" "$TAG" "$VERSION" "${{ github.repository }}" "$APP"
-        jq -e --arg v "$VERSION" '.version == $v and (.platforms | length) == 5' latest.json
+        bash "${{ github.action_path }}/../../../scripts/release-latest-json.sh" "$TAG" "$VERSION" "${{ github.repository }}" "$APP" "$BUNDLES"
+        jq -e --arg v "$VERSION" '.version == $v and (.platforms | length) > 0' latest.json
+        jq '.platforms | keys' latest.json
         gh release upload "$TAG" latest.json --clobber --repo "${{ github.repository }}"
     - name: Publish (the draft becomes the latest release)
       shell: bash

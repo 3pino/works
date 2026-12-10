@@ -42,6 +42,20 @@ test('writeVersion: replaces only the version and keeps the formatting', () => {
   assert.throws(() => writeVersion('a.json', '{}', '1.0.0'), /no version/);
 });
 
+const npmLock = (top, root) =>
+  `{\n  "name": "a",\n  "version": "${top}",\n  "lockfileVersion": 3,\n  "packages": {\n    "": {\n      "name": "a",\n      "version": "${root}",\n      "dependencies": { "x": "^1.0.0" }\n    },\n    "node_modules/x": { "version": "${root}" }\n  }\n}\n`;
+
+test('package-lock.json: reads and writes both the top-level and the root package version', () => {
+  assert.equal(readVersion('app/package-lock.json', npmLock('0.1.0', '0.1.0')), '0.1.0');
+  assert.equal(readVersion('app/package-lock.json', npmLock('0.1.0', '0.0.9')), '0.1.0 (packages[""] has 0.0.9)');
+  // Only the lock file of npm has the second place; other JSON files keep the plain rule
+  assert.equal(readVersion('other.json', npmLock('0.1.0', '0.0.9')), '0.1.0');
+  const out = writeVersion('app/package-lock.json', npmLock('0.1.0', '0.0.9'), '0.2.0');
+  assert.equal(readVersion('app/package-lock.json', out), '0.2.0');
+  // A dependency that happens to have the same version is left alone
+  assert.match(out, /"node_modules\/x": \{ "version": "0\.0\.9" \}/);
+});
+
 test('versionProblems: names every file that differs', () => {
   const entries = [
     { path: 'a.json', version: '1.0.0' },
@@ -53,6 +67,7 @@ test('versionProblems: names every file that differs', () => {
     'Cargo.toml has no version, the tag has 1.0.0',
   ]);
   assert.deepEqual(versionProblems([entries[0]], '1.0.0'), []);
+  assert.deepEqual(versionProblems(entries.slice(0, 2), '1.0.0', 'a.json'), ['b.json has 1.0.1, a.json has 1.0.0']);
 });
 
 test('lockDirs: the nearest directory with a Cargo.lock, once', () => {
@@ -86,10 +101,13 @@ test('cli check: passes for a matching tag, fails with the list of files otherwi
     assert.match(bad.stderr, /app\/package\.json has 0\.3\.9, the tag has 0\.3\.10/);
     assert.equal(run(dir, 'check', 'v0.3.9').status, 1);
     assert.equal(run(dir, 'check', '0.3.10').status, 1, 'a tag without v is rejected');
-    // no tag (a manual run): the first file's version
+    // no tag (a manual run, CI): the files must agree with each other
+    const disagree = run(dir, 'check');
+    assert.equal(disagree.status, 1);
+    assert.match(disagree.stderr, /app\/package\.json has 0\.3\.9, app\/tauri\.conf\.json has 0\.3\.10/);
+    writeFileSync(join(dir, 'app/package.json'), '{"version":"0.3.10"}');
     assert.equal(run(dir, 'check').stdout.trim(), '0.3.10');
     assert.equal(run(dir, 'check', '').stdout.trim(), '0.3.10');
-    writeFileSync(join(dir, 'app/package.json'), '{"version":"0.3.10"}');
     const ok = run(dir, 'check', 'v0.3.10');
     assert.equal(ok.status, 0);
     assert.equal(ok.stdout.trim(), '0.3.10');
@@ -100,8 +118,9 @@ test('cli check: passes for a matching tag, fails with the list of files otherwi
 
 test('cli bump: writes every file, and the result passes check', () => {
   const dir = repo({
-    'scripts/version-files.txt': 'tauri.conf.json\npackage.json\nCargo.toml\n',
+    'scripts/version-files.txt': 'tauri.conf.json\npackage.json\npackage-lock.json\nCargo.toml\n',
     'tauri.conf.json': '{\n  "version": "0.1.0"\n}\n',
+    'package-lock.json': npmLock('0.1.0', '0.1.0'),
     'package.json': '{\n  "name": "a",\n  "version": "0.1.0"\n}\n',
     'Cargo.toml': '[package]\nname = "a"\nversion = "0.1.0"\n',
   });
@@ -111,6 +130,7 @@ test('cli bump: writes every file, and the result passes check', () => {
     assert.equal(done.status, 0, done.stderr);
     assert.equal(readFileSync(join(dir, 'tauri.conf.json'), 'utf8'), '{\n  "version": "0.2.0"\n}\n');
     assert.match(readFileSync(join(dir, 'Cargo.toml'), 'utf8'), /version = "0\.2\.0"/);
+    assert.equal(readFileSync(join(dir, 'package-lock.json'), 'utf8'), npmLock('0.2.0', '0.2.0').replace('"node_modules/x": { "version": "0.2.0" }', '"node_modules/x": { "version": "0.1.0" }'));
     assert.equal(run(dir, 'check', 'v0.2.0').status, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });

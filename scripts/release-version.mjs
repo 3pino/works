@@ -3,11 +3,12 @@
 //
 //   release-version bump <X.Y.Z>   write the version to every listed file, then refresh Cargo.lock
 //   release-version check <TAG>    fail unless every listed file has the version of the tag (vX.Y.Z); prints X.Y.Z
-//   release-version check          no tag (a manual run): print the version of the first listed file, no comparison
+//   release-version check          no tag (a manual run, CI): fail unless every listed file has the same version; prints it
 //
 // The files are listed in scripts/version-files.txt of the repository (one path per line, relative to the
-// repository root; lines starting with # are comments). Supported: *.json (top-level "version") and Cargo.toml
-// (the first `version = "..."` line, i.e. [package] or [workspace.package]).
+// repository root; lines starting with # are comments). Supported: *.json (top-level "version"; package-lock.json
+// also the root package's packages[""].version) and Cargo.toml (the first `version = "..."` line, i.e. [package] or
+// [workspace.package]).
 // `bump` then runs `cargo update --workspace` next to each listed Cargo.toml (in the nearest directory that has a Cargo.lock).
 // A Cargo.lock that holds the version of a path dependency, without its Cargo.toml being listed, is added with a line
 // `lock <directory>` (e.g. `lock app/src-tauri`).
@@ -22,6 +23,10 @@ export const VERSION = /^\d+\.\d+\.\d+$/;
 const CARGO_VERSION = /^version\s*=\s*"([^"]*)"/m;
 
 const LOCK_LINE = /^lock\s+(\S+)$/;
+// The root package's entry of package-lock.json (lockfileVersion 2 and 3); its version comes before any nested object
+const NPM_LOCK_ROOT = /(""\s*:\s*\{[^{}]*?"version"\s*:\s*")([^"]*)(")/;
+
+const isNpmLock = (path) => posix.basename(path) === 'package-lock.json';
 
 function listLines(text) {
   return text
@@ -49,8 +54,12 @@ function kindOf(path) {
 /** Reads the version of one file's text. Returns null when the file has none. */
 export function readVersion(path, text) {
   if (kindOf(path) === 'json') {
-    const v = JSON.parse(text).version;
-    return typeof v === 'string' ? v : null;
+    const data = JSON.parse(text);
+    const v = typeof data.version === 'string' ? data.version : null;
+    // package-lock.json holds the version twice; report both when they differ, so check names the file
+    const root = isNpmLock(path) ? data.packages?.['']?.version : undefined;
+    if (v !== null && typeof root === 'string' && root !== v) return `${v} (packages[""] has ${root})`;
+    return v;
   }
   const m = CARGO_VERSION.exec(text);
   return m ? m[1] : null;
@@ -62,7 +71,9 @@ export function writeVersion(path, text, version) {
   if (old === null) throw new Error(`${path}: no version to replace`);
   let out;
   if (kindOf(path) === 'json') {
-    out = text.replace(new RegExp(`("version"\\s*:\\s*")${escapeRegExp(old)}(")`), `$1${version}$2`);
+    const top = JSON.parse(text).version;
+    out = text.replace(new RegExp(`("version"\\s*:\\s*")${escapeRegExp(top)}(")`), `$1${version}$2`);
+    if (isNpmLock(path)) out = out.replace(NPM_LOCK_ROOT, `$1${version}$3`);
   } else {
     out = text.replace(CARGO_VERSION, `version = "${version}"`);
   }
@@ -74,11 +85,14 @@ function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Checks [{ path, version }] against the version of the tag. Returns the list of problems (empty if fine). */
-export function versionProblems(entries, expected) {
+/**
+ * Checks [{ path, version }] against the expected version (of the tag, or of the file `source`).
+ * Returns the list of problems (empty if fine).
+ */
+export function versionProblems(entries, expected, source = 'the tag') {
   return entries
     .filter((e) => e.version !== expected)
-    .map((e) => `${e.path} has ${e.version === null ? 'no version' : e.version}, the tag has ${expected}`);
+    .map((e) => `${e.path} has ${e.version === null ? 'no version' : e.version}, ${source} has ${expected}`);
 }
 
 function loadList(root) {
@@ -143,6 +157,8 @@ function bump(root, version) {
 function check(root, tag) {
   const entries = readAll(root, loadList(root));
   if (!tag) {
+    const problems = versionProblems(entries, entries[0].version, entries[0].path);
+    if (problems.length > 0) throw new Error(`the version files do not agree:\n  ${problems.join('\n  ')}`);
     console.log(entries[0].version);
     return;
   }
