@@ -25,7 +25,7 @@
 - `package.json` の `icons` に、タグで固定して書く:
 
   ```json
-  "icons": "npx --yes -p github:3pino/works#v0.13.1 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
+  "icons": "npx --yes -p github:3pino/works#v0.13.2 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
   ```
 
 - アプリのアイコンとファビコン（`public/icon.svg`）は、`make-app-icons` の色のままにする（アプリごとに明るさを変えない）
@@ -43,9 +43,9 @@
 ## 依存の版
 
 - 3pino の共通のリポジトリ（works・app-kit-web・ui-kit-web・viewer-kit-web・design-system・tauri-kit）と、GitHub Actions（`actions/*`）は、**どのアプリ・リポジトリも最新の版**にする。タグで固定して書く（`main` を直に読まない）
-- `npx --yes -p github:3pino/works#<タグ> check-pins` で、遅れている固定を見つける。`--fix` でファイルを書き換える（そのあと、`npm install` と `cargo update -p <crate>` でロックファイルを更新する）。共通のリポジトリをリリースしたときと、アプリをリリースする前に実行する
+- `npx --yes -p github:3pino/works#<タグ> check-pins` で、遅れている固定を見つける。`--fix` でファイルを書き換える（そのあと、出力された `npm install "<名前>@<指定>"` と `cargo update -p <crate>` でロックファイルを更新する。ただの `npm install` は、git の依存を lock のコミットのままにする）。共通のリポジトリをリリースしたときと、アプリをリリースする前に実行する
 - ライブラリの `peerDependencies` は、使える最小の版を範囲（`>=`）で書く。最新にそろえるのは、`devDependencies` とアプリの依存
-- 置き換えているときは、`npm install` で lock を更新し、型・試験・ビルドが通ることを確かめてから push する
+- 置き換えているときは、`npm install "<名前>@<指定>"` で lock を更新し、型・試験・ビルドが通ることを確かめてから push する
 
 ## アプリ
 

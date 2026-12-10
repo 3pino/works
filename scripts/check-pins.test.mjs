@@ -1,7 +1,7 @@
 // node --test scripts/check-pins.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyFixes, findPins, latestVersion, stalePins } from './check-pins.mjs';
+import { applyFixes, changedNpmSpecs, findPins, latestVersion, stalePins } from './check-pins.mjs';
 
 const brief = (pins) => pins.map((p) => `${p.line} ${p.repo} ${p.version} ${p.kind}`);
 
@@ -54,4 +54,20 @@ test('stalePins and applyFixes: only the version is rewritten', () => {
   );
   // an unknown latest version (null) is not stale
   assert.deepEqual(stalePins(findPins(text), () => null), []);
+});
+
+test('changedNpmSpecs: the dependencies to install by name after --fix (git dependencies keep their locked commit)', () => {
+  const before = JSON.stringify({
+    scripts: { icons: 'npx --yes -p github:3pino/works#v0.12.0 make-app-icons' },
+    dependencies: { '@3pino/app-kit-web': 'github:3pino/app-kit-web#v0.7.0', svelte: '^5.0.0' },
+    devDependencies: { '@3pino/ui-kit-web': 'git+https://github.com/3pino/ui-kit-web.git#v0.3.9' },
+  });
+  const pins = { '3pino/works': 'v0.13.0', '3pino/app-kit-web': 'v0.10.0', '3pino/ui-kit-web': 'v0.3.10' };
+  const after = applyFixes(before, stalePins(findPins(before), (repo) => pins[repo]));
+  // Scripts (npx) are not dependencies; they need no install
+  assert.deepEqual(changedNpmSpecs(before, after), [
+    '@3pino/app-kit-web@github:3pino/app-kit-web#v0.10.0',
+    '@3pino/ui-kit-web@git+https://github.com/3pino/ui-kit-web.git#v0.3.10',
+  ]);
+  assert.deepEqual(changedNpmSpecs('not json', after), []);
 });
