@@ -11,6 +11,12 @@
 | [offsave](https://github.com/3pino/offsave) | 友達どうしで、お互いのスクリーンタイムを見守るアプリ |
 | [pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐（neptuel の後継）、Shizuku でのアプリのインストールと更新。通知の配達・デバイスどうしのやり取りはこれから。GPL-3.0 |
 
+## サーバー
+
+| サーバー | 役目 |
+| --- | --- |
+| [pino-works-server](https://github.com/3pino/pino-works-server) | 3Pino Works Server: 各アプリのサーバー（disnans・offsave）を 1 つにまとめたもの。pinohub の土台にもする |
+
 ## 共通パッケージ
 
 - [@3pino/design-system](https://github.com/3pino/design-system)
