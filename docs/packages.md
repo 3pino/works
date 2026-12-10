@@ -76,7 +76,7 @@ graph LR
 
 | クレート | 役目 |
 | --- | --- |
-| `tauri-kit` | アプリの `lib.rs` の定型（`BuilderExt` の `with_single_instance`・`with_updater`・`with_platform`、コマンド `commands::open_devtools`） |
+| `tauri-kit` | アプリの `lib.rs` の定型（`BuilderExt` の `with_single_instance`（2 つ目の起動の引数を受けるなら `with_single_instance_args`）・`with_updater`・`with_platform`、コマンド `commands::open_devtools`） |
 | `tauri-plugin-apk-updater` | Android で、GitHub Releases の APK を取って、インストーラーを開く |
 | `tauri-plugin-haptics` | Android で、操作の合図の短い振動。アプリの設定・サイレント・集中モードで止める。Web 側は `@3pino/app-kit-web/core/haptics` の `createHaptics` |
 

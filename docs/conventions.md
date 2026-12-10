@@ -25,7 +25,7 @@
 - `package.json` の `icons` に、タグで固定して書く:
 
   ```json
-  "icons": "npx --yes -p github:3pino/works#v0.13.0 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
+  "icons": "npx --yes -p github:3pino/works#v0.13.1 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
   ```
 
 - アプリのアイコンとファビコン（`public/icon.svg`）は、`make-app-icons` の色のままにする（アプリごとに明るさを変えない）

@@ -1,7 +1,7 @@
 // node --test scripts/check-docs.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkDocs, exitCode, formatReport, headings, links, selectFiles, slugify } from './check-docs.mjs';
+import { checkDocs, exitCode, formatReport, headings, htmlAnchors, links, selectFiles, slugify } from './check-docs.mjs';
 
 /** Checks an in-memory repository ({ relative path: content }). */
 function repo(files) {
@@ -78,6 +78,28 @@ test('check: a missing anchor is an error; existing ones pass (relative, same fi
       [4, 'link target has no such heading: #なし (docs/b.md)'],
       [5, 'link target has no such heading: #無い (docs/a.md)'],
     ],
+  );
+});
+
+test('htmlAnchors: id and name of HTML tags, not in code', () => {
+  const text = ['<a id="forget_last"></a>`forget_last`: ...', "<span name='x'>y</span>", '`<a id="inline">`', '```', '<a id="fenced"></a>', '```'].join('\n');
+  assert.deepEqual(
+    htmlAnchors(text).map((a) => [a.line, a.id]),
+    [
+      [1, 'forget_last'],
+      [2, 'x'],
+    ],
+  );
+});
+
+test('check: an HTML anchor counts as a link target', () => {
+  const r = repo({
+    'docs/a.md': '[x](b.md#forget_last)\n[y](b.md#nothing)\n',
+    'docs/b.md': '## 操作\n<a id="forget_last"></a>`forget_last`: ...\n',
+  });
+  assert.deepEqual(
+    r.errors.map((e) => e.line),
+    [2],
   );
 });
 

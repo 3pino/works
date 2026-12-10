@@ -4,7 +4,7 @@
 //   check-docs
 //
 // (1) Relative links in tracked *.md files point to existing files or directories (error)
-// (2) `#anchor`s exist as headings in the target md (GitHub-style slugs) (error)
+// (2) `#anchor`s exist as headings (GitHub-style slugs) or HTML anchors (<a id="..."> / name="...") in the target md (error)
 // (3) docs/*.md files missing from the index docs/README.md (warning; skipped if docs/README.md does not exist)
 // (4) Exit code: 1 if there is any (1) or (2) violation; 0 if only warnings.
 // Wording rules (e.g. "端末") are checked by check-typos.
@@ -88,6 +88,23 @@ export function headings(text) {
   return result;
 }
 
+/** HTML anchors (`<a id="x">`, `<span name="x">`, ...) outside code: GitHub keeps them as link targets. */
+export function htmlAnchors(text) {
+  const lines = text.split('\n');
+  const inside = outsideFences(lines);
+  const result = [];
+  lines.forEach((line, i) => {
+    if (!inside[i]) return;
+    const masked = line.replace(/(`+)[^`]*?\1/g, (s) => ' '.repeat(s.length));
+    for (const tag of masked.matchAll(/<[a-z][a-z0-9]*\b[^>]*>/gi)) {
+      for (const m of tag[0].matchAll(/\s(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+        result.push({ line: i + 1, id: m[1] ?? m[2] });
+      }
+    }
+  });
+  return result;
+}
+
 /** Links (`[..](target)` and `![..](target)`) outside code. */
 export function links(text) {
   const lines = text.split('\n');
@@ -132,7 +149,10 @@ export function checkDocs({ files, readFile, exists, isDir }) {
     if (!cache.has(rel)) cache.set(rel, readFile(rel));
     return cache.get(rel);
   };
-  const anchorsOf = (rel) => new Set(headings(load(rel)).map((h) => h.slug));
+  const anchorsOf = (rel) => {
+    const text = load(rel);
+    return new Set([...headings(text).map((h) => h.slug), ...htmlAnchors(text).map((a) => a.id)]);
+  };
 
   /** Link target as a POSIX path from the repository root. */
   const resolveTarget = (from, pathPart) =>
