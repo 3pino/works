@@ -74,7 +74,7 @@ test('the shared list: both spellings, each side', () => {
   assert.deepEqual(found('フォルダー ブラウザー'), ['フォルダ', 'ブラウザ']);
 });
 
-test('word: checked in user docs, where a leading * is a bullet and not a comment', () => {
+test('word: checked in user docs', () => {
   const files = { 'README.md': '* 端末で開く\n', 'docs/design.md': '端末\n', 'docs/guide.md': '端末\n' };
   const r = search(files, 'word\t端末\tデバイス\n');
   assert.deepEqual(
@@ -109,7 +109,7 @@ test('typo: the list itself is not searched; binary files (null) are skipped', (
   assert.deepEqual(search(files, 'typo\t猛予\t猶予\n'), []);
 });
 
-test('word: in code files, not in comments or tests', () => {
+test('word: in code files, comments included, not in tests', () => {
   const files = {
     'app/src/A.svelte': '<p>端末</p>\n',
     'app/src/b.ts': '// 端末 in a comment\n/* 端末 */\n * 端末\nconst s = "端末";\n',
@@ -121,6 +121,9 @@ test('word: in code files, not in comments or tests', () => {
     r[0].hits.map((h) => [h.file, h.line]),
     [
       ['app/src/A.svelte', 1],
+      ['app/src/b.ts', 1],
+      ['app/src/b.ts', 2],
+      ['app/src/b.ts', 3],
       ['app/src/b.ts', 4],
     ],
   );

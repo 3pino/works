@@ -6,9 +6,8 @@
 // The words to look for are in two lists (tab separated: kind<TAB>bad<TAB>good; lines starting with # are comments):
 // the shared one next to this script, and scripts/typos.tsv of the repository (optional, for the app's own words).
 //   typo: searched in every tracked text file except the repository's list.
-//   word: searched in code files (WORD_EXTENSIONS), skipping tests, generated code and comment lines,
+//   word: searched in code files (WORD_EXTENSIONS), skipping tests and generated code (comments are searched too),
 //         and in user-facing docs (see DOC_FILE).
-//         Code is written in English, so Japanese text left in code is user-facing wording.
 //         Design / proposal / development / release notes are for developers, so they are not checked.
 // The word may be a regular expression: write `re:` first (e.g. `re:サーバ(?!ー)` finds サーバ but not サーバー).
 // A line containing `check-typos:ignore` is skipped (e.g. an exact quote of a message from another product;
@@ -26,7 +25,6 @@ const SKIPPED_FOR_WORDS = /(^|\/)(tests?|__tests__|gen)\/|\.(test|spec)\.[^/]+$/
 const IGNORE_MARKER = 'check-typos:ignore';
 /** `re:<pattern>` in the word column is a regular expression (e.g. `re:サーバ(?!ー)` finds サーバ but not サーバー). */
 const REGEX_PREFIX = 're:';
-const COMMENT_LINE = /^\s*(\/\/|\/\*|\*)/;
 /** The root README.md and docs/, except design / proposals / development / release. */
 const DOC_FILE = /^(README\.md|docs\/(?!(design|proposals|development|release)\b).*\.md)$/;
 
@@ -92,8 +90,6 @@ export function findTypos({ files, readFile, list }) {
       if (entry.kind === 'word' && !isCode && !isUserDoc(file)) continue;
       lines.forEach((line, i) => {
         if (!matchers.get(entry)(line) || line.includes(IGNORE_MARKER)) return;
-        // In markdown a leading `*` is a list bullet, not a comment
-        if (entry.kind === 'word' && isCode && COMMENT_LINE.test(line)) return;
         found.get(entry).push({ file, line: i + 1, text: line.trim().slice(0, 200) });
       });
     }
