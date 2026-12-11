@@ -40,6 +40,11 @@
 - `works` のタグで固定する。`npx --yes -p github:3pino/works#<タグ> <コマンド>`（コマンド: `make-app-icons`・`check-docs`・`check-typos`・`check-pins`・`release-version`）
 - シェルスクリプト（`retry-transient.sh` など）は、`curl` で同じタグから取って `bash` で動かす。リリースの手順は、アクション（[release.md](release.md)）を呼ぶ
 
+## 誤字
+
+- 誤字を見つけたら、直すだけでなく、works の `scripts/typos.tsv` に `typo<TAB>誤り<TAB>正しい語` を足す（アプリにしか無い語や表現の決まりは、そのアプリの `scripts/typos.tsv`）。`check-typos` が、CI と pre-commit で同じ誤字を見つける
+- `check-typos` は git 管理のファイルだけを探す。git 管理していないメモ（`FEEDBACKS.md` など）は見ないので、書いたあと自分で読む
+
 ## 依存の版
 
 - 3pino の共通のリポジトリ（works・app-kit-web・ui-kit-web・viewer-kit-web・design-system・tauri-kit）と、GitHub Actions（`actions/*`）は、**どのアプリ・リポジトリも最新の版**にする。タグで固定して書く（`main` を直に読まない）
