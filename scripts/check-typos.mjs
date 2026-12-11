@@ -14,7 +14,7 @@
 // in markdown, add it as an HTML comment: <!-- check-typos:ignore -->).
 // Exit code: 1 if anything is found, 2 if a list is invalid, 0 otherwise.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -65,6 +65,15 @@ export function isWordFile(path) {
 
 export function isUserDoc(path) {
   return DOC_FILE.test(path);
+}
+
+/** Regular files only (skips missing paths, git submodules / directories, and broken symlinks). */
+export function isRegularFile(path) {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -122,7 +131,7 @@ function main() {
   }
   const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
     .split('\0')
-    .filter((rel) => rel && existsSync(join(root, rel)));
+    .filter((rel) => rel && isRegularFile(join(root, rel)));
   const readFile = (rel) => {
     const buf = readFileSync(join(root, rel));
     return buf.includes(0) ? null : buf.toString('utf8');

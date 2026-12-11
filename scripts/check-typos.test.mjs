@@ -1,8 +1,13 @@
 // node --test scripts/check-typos.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
-import { findTypos, formatReport, isUserDoc, isWordFile, mergeLists, parseList } from './check-typos.mjs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { findTypos, formatReport, isRegularFile, isUserDoc, isWordFile, mergeLists, parseList } from './check-typos.mjs';
+
+// Build the sample typo dynamically so running check-typos on this repository does not flag this test file.
+const SAMPLE_TYPO = '猛' + '予';
 
 const search = (files, listText) =>
   findTypos({ files: Object.keys(files), readFile: (rel) => files[rel], list: parseList(listText) });
@@ -93,7 +98,8 @@ test('a line with check-typos:ignore is skipped', () => {
 });
 
 test('typo: found in every text file, with its line', () => {
-  const r = search({ 'docs/a.md': 'ok\n猛予があります\n', 'src/a.rs': '猛予\n' }, 'typo\t猛予\t猶予\n');
+  const list = `typo\t${SAMPLE_TYPO}\t猶予\n`;
+  const r = search({ 'docs/a.md': `ok\n${SAMPLE_TYPO}があります\n`, 'src/a.rs': `${SAMPLE_TYPO}\n` }, list);
   assert.equal(r.length, 1);
   assert.deepEqual(
     r[0].hits.map((h) => [h.file, h.line]),
@@ -105,8 +111,9 @@ test('typo: found in every text file, with its line', () => {
 });
 
 test('typo: the list itself is not searched; binary files (null) are skipped', () => {
-  const files = { 'scripts/typos.tsv': 'typo\t猛予\t猶予\n', 'img.png': null, 'a.md': 'fine\n' };
-  assert.deepEqual(search(files, 'typo\t猛予\t猶予\n'), []);
+  const list = `typo\t${SAMPLE_TYPO}\t猶予\n`;
+  const files = { 'scripts/typos.tsv': list, 'img.png': null, 'a.md': 'fine\n' };
+  assert.deepEqual(search(files, list), []);
 });
 
 test('word: in code files, comments included, not in tests', () => {
@@ -131,7 +138,20 @@ test('word: in code files, comments included, not in tests', () => {
 
 test('report: lists each word with file:line, or says nothing was found', () => {
   assert.equal(formatReport([]), 'No typos or wording violations.');
-  const text = formatReport(search({ 'a.md': '猛予\n' }, 'typo\t猛予\t猶予\n'));
-  assert.match(text, /^"猛予" -> "猶予" \(typo\)$/m);
-  assert.match(text, /^ {2}a\.md:1: 猛予$/m);
+  const text = formatReport(search({ 'a.md': `${SAMPLE_TYPO}\n` }, `typo\t${SAMPLE_TYPO}\t猶予\n`));
+  assert.match(text, new RegExp(`^"${SAMPLE_TYPO}" -> "猶予" \\(typo\\)$`, 'm'));
+  assert.match(text, new RegExp(`^ {2}a\\.md:1: ${SAMPLE_TYPO}$`, 'm'));
+});
+
+test('isRegularFile: skips directories (e.g. git submodules) and missing paths', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'check-typos-'));
+  try {
+    mkdirSync(join(dir, 'sub'));
+    writeFileSync(join(dir, 'file.txt'), 'ok');
+    assert.equal(isRegularFile(join(dir, 'file.txt')), true);
+    assert.equal(isRegularFile(join(dir, 'sub')), false);
+    assert.equal(isRegularFile(join(dir, 'missing')), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

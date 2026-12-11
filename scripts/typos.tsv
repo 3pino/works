@@ -2,7 +2,7 @@
 # An app adds its own words in its scripts/typos.tsv.
 #
 # typo: a typo. Searched in every tracked text file.
-# word: a wording rule. Searched in code files, skipping comments, tests and generated code.
+# word: a wording rule. Searched in code files (including comments, skipping tests and generated code) and user-facing docs.
 #
 # When you find a typo, add it here (so the same one does not come back).
 typo	猛予	猶予
@@ -11,7 +11,7 @@ typo	頂んで	頼んで
 # A character swapped for a similar-looking one while writing (found in pinohub's notes)
 typo	戦る	戻る
 typo	済、んだ	済ませた
-word	端末	デバイス
+word	端末	デバイス・ターミナル
 # Long vowel mark (ー) at the end of a word: one spelling for each word.
 # Without ー (the bad spelling is the one with it)
 word	フォルダー	フォルダ
