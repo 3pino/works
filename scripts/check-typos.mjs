@@ -10,6 +10,7 @@
 //         and in user-facing docs (see DOC_FILE).
 //         Code is written in English, so Japanese text left in code is user-facing wording.
 //         Design / proposal / development / release notes are for developers, so they are not checked.
+// The word may be a regular expression: write `re:` first (e.g. `re:サーバ(?!ー)` finds サーバ but not サーバー).
 // A line containing `check-typos:ignore` is skipped (e.g. an exact quote of a message from another product;
 // in markdown, add it as an HTML comment: <!-- check-typos:ignore -->).
 // Exit code: 1 if anything is found, 2 if a list is invalid, 0 otherwise.
@@ -23,6 +24,8 @@ export const WORD_EXTENSIONS = ['.svelte', '.ts', '.kt', '.rs'];
 /** test directories / files and generated code (gen/) */
 const SKIPPED_FOR_WORDS = /(^|\/)(tests?|__tests__|gen)\/|\.(test|spec)\.[^/]+$/;
 const IGNORE_MARKER = 'check-typos:ignore';
+/** `re:<pattern>` in the word column is a regular expression (e.g. `re:サーバ(?!ー)` finds サーバ but not サーバー). */
+const REGEX_PREFIX = 're:';
 const COMMENT_LINE = /^\s*(\/\/|\/\*|\*)/;
 /** The root README.md and docs/, except design / proposals / development / release. */
 const DOC_FILE = /^(README\.md|docs\/(?!(design|proposals|development|release)\b).*\.md)$/;
@@ -35,6 +38,13 @@ export function parseList(text) {
     const [kind, bad, good = ''] = line.split('\t');
     if (kind !== 'typo' && kind !== 'word') throw new Error(`${LIST_PATH}:${i + 1}: unknown kind: ${kind}`);
     if (!bad) throw new Error(`${LIST_PATH}:${i + 1}: missing the word to look for`);
+    if (bad.startsWith(REGEX_PREFIX)) {
+      try {
+        new RegExp(bad.slice(REGEX_PREFIX.length), 'u');
+      } catch (e) {
+        throw new Error(`${LIST_PATH}:${i + 1}: invalid pattern: ${e.message}`);
+      }
+    }
     entries.push({ kind, bad, good });
   });
   return entries;
@@ -65,6 +75,13 @@ export function isUserDoc(path) {
  */
 export function findTypos({ files, readFile, list }) {
   const found = new Map(list.map((entry) => [entry, []]));
+  const matchers = new Map(
+    list.map((entry) => {
+      if (!entry.bad.startsWith(REGEX_PREFIX)) return [entry, (line) => line.includes(entry.bad)];
+      const re = new RegExp(entry.bad.slice(REGEX_PREFIX.length), 'u');
+      return [entry, (line) => re.test(line)];
+    }),
+  );
   for (const file of files) {
     if (file === LIST_PATH) continue;
     const text = readFile(file);
@@ -74,7 +91,7 @@ export function findTypos({ files, readFile, list }) {
       const isCode = isWordFile(file);
       if (entry.kind === 'word' && !isCode && !isUserDoc(file)) continue;
       lines.forEach((line, i) => {
-        if (!line.includes(entry.bad) || line.includes(IGNORE_MARKER)) return;
+        if (!matchers.get(entry)(line) || line.includes(IGNORE_MARKER)) return;
         // In markdown a leading `*` is a list bullet, not a comment
         if (entry.kind === 'word' && isCode && COMMENT_LINE.test(line)) return;
         found.get(entry).push({ file, line: i + 1, text: line.trim().slice(0, 200) });

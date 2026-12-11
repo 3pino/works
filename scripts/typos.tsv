@@ -12,5 +12,25 @@ typo	頂んで	頼んで
 typo	戦る	戻る
 typo	済、んだ	済ませた
 word	端末	デバイス
+# Long vowel mark (ー) at the end of a word: one spelling for each word.
+# Without ー (the bad spelling is the one with it)
+word	フォルダー	フォルダ
+word	メモリー	メモリ
+word	コンピューター	コンピュータ
+word	スキャナー	スキャナ
+word	エディター	エディタ
+word	プロバイダー	プロバイダ
+word	ブラウザー	ブラウザ
+word	アダプター	アダプタ
+word	バッファー	バッファ
+word	パラメーター	パラメータ
+word	エンコーダー	エンコーダ
+word	デコーダー	デコーダ
+# With ー (the bad spelling is the one without it; a pattern so that the right one is not found)
+word	re:サーバ(?!ー)	サーバー
+word	re:ユーザ(?![ービ])	ユーザー
+word	re:ドライバ(?!ー)	ドライバー
+word	re:インストーラ(?!ー)	インストーラー
+word	re:アンインストーラ(?!ー)	アンインストーラー
 # Not a metaphor: say what is missing or limited
 word	穴	未対応・未整備・未実装・対応範囲外・制約

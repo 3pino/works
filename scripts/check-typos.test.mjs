@@ -50,6 +50,30 @@ test('isUserDoc: the root README.md and user docs, not developer notes', () => {
   assert.ok(!isUserDoc('AGENTS.md'));
 });
 
+test('re: pattern: finds the short spelling but not the long one', () => {
+  const list = 'word\tre:サーバ(?!ー)\tサーバー\nword\tフォルダー\tフォルダ\n';
+  const r = search({ 'a.ts': 'サーバー\nサーバ\nフォルダ\nフォルダー\n' }, list);
+  assert.deepEqual(
+    r.map((x) => [x.entry.bad, x.hits.map((h) => h.line)]),
+    [
+      ['re:サーバ(?!ー)', [2]],
+      ['フォルダー', [4]],
+    ],
+  );
+  assert.throws(() => parseList('word\tre:(\tx\n'), /invalid pattern/);
+});
+
+test('the shared list: both spellings, each side', () => {
+  const list = parseList(readFileSync(new URL('./typos.tsv', import.meta.url), 'utf8'));
+  const found = (text) => findTypos({ files: ['a.ts'], readFile: () => text, list }).map((x) => x.entry.good);
+  assert.deepEqual(found('サーバー ユーザー ドライバー インストーラー アンインストーラー ユーザビリティ フォルダ ブラウザ'), []);
+  assert.deepEqual(
+    found('サーバ ユーザ ドライバ インストーラ アンインストーラ'),
+    ['サーバー', 'ユーザー', 'ドライバー', 'インストーラー', 'アンインストーラー'],
+  );
+  assert.deepEqual(found('フォルダー ブラウザー'), ['フォルダ', 'ブラウザ']);
+});
+
 test('word: checked in user docs, where a leading * is a bullet and not a comment', () => {
   const files = { 'README.md': '* 端末で開く\n', 'docs/design.md': '端末\n', 'docs/guide.md': '端末\n' };
   const r = search(files, 'word\t端末\tデバイス\n');
