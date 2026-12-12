@@ -56,7 +56,7 @@
 | [scripts/make-app-icons.mjs](scripts/make-app-icons.mjs) | 線画の `icon.svg` と `--hue` から、アプリアイコン一式とファビコンを作る（`inkscape` が要る） |
 | [scripts/check-docs.mjs](scripts/check-docs.mjs) | Markdown の相対リンクとアンカーを検査する |
 | [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す |
-| [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino の共通リポジトリと `actions/*` の固定が、最新の版かを確かめる（`--fix` で書き換える） |
+| [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino のリポジトリと `actions/*` の固定が最新の版か、`package-lock.json` がその版を持っているかを確かめる（`--fix` で書き換える） |
 | [scripts/retry-transient.sh](scripts/retry-transient.sh) | 一時的な失敗（429）を待ってやり直す |
 
 
