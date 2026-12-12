@@ -1,7 +1,7 @@
 // node --test scripts/check-pins.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyFixes, changedNpmSpecs, findPins, latestVersion, stalePins } from './check-pins.mjs';
+import { applyFixes, changedNpmSpecs, findPins, latestVersion, npmInstallCommands, stalePins, staleLocks } from './check-pins.mjs';
 
 const brief = (pins) => pins.map((p) => `${p.line} ${p.repo} ${p.version} ${p.kind}`);
 
@@ -70,4 +70,43 @@ test('changedNpmSpecs: the dependencies to install by name after --fix (git depe
     '@3pino/ui-kit-web@git+https://github.com/3pino/ui-kit-web.git#v0.3.10',
   ]);
   assert.deepEqual(changedNpmSpecs('not json', after), []);
+});
+
+test('staleLocks: a 3pino git dependency whose lock holds another version than the pinned tag', () => {
+  const pkg = JSON.stringify({
+    dependencies: {
+      '@3pino/app-kit-web': 'git+https://github.com/3pino/app-kit-web.git#v0.10.0',
+      '@3pino/design-system': 'github:3pino/design-system#v0.4.3',
+      svelte: '^5.0.0',
+      other: 'github:someone/other#v1.0.0',
+    },
+    devDependencies: { '@3pino/ui-kit-web': 'github:3pino/ui-kit-web#v0.3.11' },
+  });
+  const lock = JSON.stringify({
+    packages: {
+      '': {},
+      'node_modules/@3pino/app-kit-web': { version: '0.9.0' },
+      'node_modules/@3pino/design-system': { version: '0.4.3' },
+      'node_modules/svelte': { version: '5.1.0' },
+      'node_modules/other': { version: '0.0.1' },
+    },
+  });
+  // Only 3pino packages: their tag is their version. A missing package is behind too
+  assert.deepEqual(staleLocks(pkg, lock), [
+    { name: '@3pino/app-kit-web', spec: 'git+https://github.com/3pino/app-kit-web.git#v0.10.0', field: 'dependencies', pinned: '0.10.0', locked: '0.9.0' },
+    { name: '@3pino/ui-kit-web', spec: 'github:3pino/ui-kit-web#v0.3.11', field: 'devDependencies', pinned: '0.3.11', locked: null },
+  ]);
+  assert.deepEqual(staleLocks('not json', lock), []);
+});
+
+test('npmInstallCommands: dev dependencies are installed with -D (a plain install fails for a peer dependency)', () => {
+  const pkg = JSON.stringify({
+    peerDependencies: { '@3pino/ui-kit-web': '>=0.3.0' },
+    dependencies: { '@3pino/app-kit-web': 'github:3pino/app-kit-web#v0.10.0' },
+    devDependencies: { '@3pino/ui-kit-web': 'github:3pino/ui-kit-web#v0.3.11' },
+  });
+  assert.deepEqual(npmInstallCommands(pkg, ['@3pino/app-kit-web@github:3pino/app-kit-web#v0.10.0', '@3pino/ui-kit-web@github:3pino/ui-kit-web#v0.3.11']), [
+    'npm install "@3pino/app-kit-web@github:3pino/app-kit-web#v0.10.0"',
+    'npm install -D "@3pino/ui-kit-web@github:3pino/ui-kit-web#v0.3.11"',
+  ]);
 });

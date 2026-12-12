@@ -12,7 +12,9 @@
 //   Actions   actions/<name>@vN  (the latest major version)
 // The latest version is the highest tag of the repository (git ls-remote). Every app uses the latest versions (docs/conventions.md).
 // A line containing `check-pins:ignore` is skipped.
-// Exit code: 1 if a pin is behind (without --fix), 2 if the latest version could not be read, 0 otherwise.
+// Also checked: a package-lock.json next to a package.json must hold the version that package.json pins for each
+// 3pino git dependency (a plain `npm install` keeps the commit that is already locked, so the build would use an older version).
+// Exit code: 1 if a pin or a lock is behind (without --fix), 2 if the latest version could not be read, 0 otherwise.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -108,6 +110,53 @@ export function changedNpmSpecs(before, after) {
   return specs;
 }
 
+/**
+ * The 3pino git dependencies of a package.json pinned to a tag (`#vX.Y.Z`) whose package-lock.json holds another
+ * version: [{ name, spec, field, pinned, locked }] (`locked` is null when the lock has no such package).
+ * The tag of a 3pino package is its version (`release-version` and the npm packages bump them together).
+ */
+export function staleLocks(packageJson, packageLock) {
+  let pkg;
+  let lock;
+  try {
+    pkg = JSON.parse(packageJson);
+    lock = JSON.parse(packageLock);
+  } catch {
+    return [];
+  }
+  const stale = [];
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+    for (const [name, spec] of Object.entries(pkg[field] ?? {})) {
+      const m = /3pino\/[\w.-]+?(?:\.git)?#v(\d+\.\d+\.\d+)$/.exec(spec);
+      if (!m) continue;
+      const locked = lock.packages?.[`node_modules/${name}`]?.version ?? null;
+      if (locked !== m[1]) stale.push({ name, spec, field, pinned: m[1], locked });
+    }
+  }
+  return stale;
+}
+
+/**
+ * The commands that install the given `name@spec` in a package.json's directory. Dev dependencies get `-D`:
+ * npm fails ("Invalid comparator") on a plain install of a git spec that is also a peer dependency.
+ */
+export function npmInstallCommands(packageJson, specs) {
+  let pkg = {};
+  try {
+    pkg = JSON.parse(packageJson);
+  } catch {
+    // keep the plain command
+  }
+  const nameOf = (s) => s.slice(0, s.indexOf('@', 1));
+  const dev = specs.filter((s) => pkg.devDependencies?.[nameOf(s)] !== undefined);
+  const other = specs.filter((s) => !dev.includes(s));
+  const quote = (list) => list.map((s) => `"${s}"`).join(' ');
+  const commands = [];
+  if (other.length > 0) commands.push(`npm install ${quote(other)}`);
+  if (dev.length > 0) commands.push(`npm install -D ${quote(dev)}`);
+  return commands;
+}
+
 /** The text with the given stale pins rewritten (from the end, so offsets stay valid). */
 export function applyFixes(text, stale) {
   let out = text;
@@ -153,7 +202,12 @@ function main() {
   };
 
   let behind = 0;
-  const npmInstalls = [];
+  // dir -> Set of name@spec to install there
+  const npmInstalls = new Map();
+  const addInstalls = (dir, specs) => {
+    if (!npmInstalls.has(dir)) npmInstalls.set(dir, new Set());
+    for (const s of specs) npmInstalls.get(dir).add(s);
+  };
   for (const rel of files) {
     const buf = readFileSync(join(root, rel));
     if (buf.includes(0)) continue;
@@ -165,21 +219,37 @@ function main() {
     if (fix) {
       const fixed = applyFixes(text, stale);
       writeFileSync(join(root, rel), fixed);
-      if (/(^|\/)package\.json$/.test(rel)) {
-        const specs = changedNpmSpecs(text, fixed);
-        if (specs.length > 0) npmInstalls.push({ dir: dirname(rel), specs });
-      }
+      if (/(^|\/)package\.json$/.test(rel)) addInstalls(dirname(rel), changedNpmSpecs(text, fixed));
     }
   }
 
+  // Lock files that do not hold the pinned versions (read after --fix, so a pin just rewritten is not reported twice)
+  let lockBehind = 0;
+  for (const rel of files.filter((f) => /(^|\/)package\.json$/.test(f))) {
+    const lockRel = join(dirname(rel), 'package-lock.json');
+    if (!existsSync(join(root, lockRel))) continue;
+    const pkgText = readFileSync(join(root, rel), 'utf8');
+    const stale = staleLocks(pkgText, readFileSync(join(root, lockRel), 'utf8'));
+    // After --fix, the rewritten pins are behind in the lock by definition; they are installed anyway
+    const reported = fix ? stale.filter((s) => !npmInstalls.get(dirname(rel))?.has(`${s.name}@${s.spec}`)) : stale;
+    for (const s of reported) {
+      console.log(`${lockRel}: ${s.name} is ${s.locked ?? 'missing'}, but ${rel} pins v${s.pinned}`);
+    }
+    lockBehind += reported.length;
+    if (fix) addInstalls(dirname(rel), stale.map((s) => `${s.name}@${s.spec}`));
+  }
+
   if (failed) process.exitCode = 2;
-  else if (behind === 0) console.log('All pins are the latest.');
+  else if (behind === 0 && lockBehind === 0) console.log('All pins are the latest.');
   else if (fix) {
-    console.log(`Updated ${behind} pin(s). Refresh the lock files:`);
+    if (behind > 0) console.log(`Updated ${behind} pin(s).`);
+    console.log('Refresh the lock files:');
     // npm keeps the locked commit of a git dependency on a plain `npm install`; name them
-    for (const { dir, specs } of npmInstalls) {
+    for (const [dir, specs] of npmInstalls) {
+      if (specs.size === 0) continue;
       const cd = dir === '.' ? '' : `cd ${dir} && `;
-      console.log(`  ${cd}npm install ${specs.map((s) => `"${s}"`).join(' ')}`);
+      const pkgText = readFileSync(join(root, dir, 'package.json'), 'utf8');
+      for (const command of npmInstallCommands(pkgText, [...specs])) console.log(`  ${cd}${command}`);
     }
     console.log('  Cargo.toml: cargo update -p <crate> (or any cargo build)');
   }
