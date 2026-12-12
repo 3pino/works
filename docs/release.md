@@ -16,12 +16,13 @@
 
 ## 版を上げる
 
-アプリの `scripts/version-files.txt` に、版を持つファイルを 1 行に 1 つ並べる（リポジトリの根からの相対パス。`#` で始まる行はコメント）。`*.json`（最上位の `version`。`package-lock.json` は、根のパッケージの `packages[""].version` も）と `Cargo.toml`（最初の `version = "…"`）を使える。`bump` は、一覧の `Cargo.toml` の近くの `Cargo.lock` も更新する。`Cargo.toml` は一覧に無いが、版を記録している `Cargo.lock` があるときは、`lock <ディレクトリ>` の行で足す。
+アプリの `scripts/version-files.txt` に、版を持つファイルを 1 行に 1 つ並べる（リポジトリの根からの相対パス。`#` で始まる行はコメント）。`*.json`（最上位の `version`。`package-lock.json` は、根のパッケージの `packages[""].version` も）と `Cargo.toml`（最初の `version = "…"`）を使える。`bump` は、一覧の `Cargo.toml` の近くの `Cargo.lock` も更新する。`Cargo.toml` は一覧に無いが、版を記録している `Cargo.lock` があるときは、`lock <ディレクトリ>` の行で足す。`package.json` を並べたら、隣の `package-lock.json` も並べる（`bump` が `package.json` だけを書くと、lock に古い版が残る）。
 
 ```text
 # The files that hold the app's version (see 3pino/works docs/release.md)
 app/src-tauri/tauri.conf.json
 app/package.json
+app/package-lock.json
 Cargo.toml
 lock app/src-tauri
 ```
@@ -32,7 +33,7 @@ git commit -am "v0.3.0" && git push
 git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここから release.yml が動く
 ```
 
-同じ一覧を、`release-create`（版の照合）と `release-version bump` が使うので、「上げ忘れ」と「照合の対象の違い」が起きない。`release-version check [vX.Y.Z]` で、手元でも照合できる。タグを付けない `release-version check` は、一覧のファイルどうしの版がそろっているかを確かめる（CI で使う）。
+同じ一覧を、`release-create`（版の照合）と `release-version bump` が使うので、「上げ忘れ」と「照合の対象の違い」が起きない。`release-version check [vX.Y.Z]` で、手元でも照合できる。タグを付けない `release-version check` は、一覧のファイルどうしの版がそろっているかを確かめる。版を持つリポジトリは、これを CI で動かす（[conventions.md](conventions.md) の「GitHub Actions」）。
 
 ## ベータ版
 

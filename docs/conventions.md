@@ -6,13 +6,14 @@
 
 - 識別子・コメント・ログ・例外・CLI のエラー・テスト名、コミットメッセージは、英語
 - 利用者に見える文言（画面・通知など）は、日本語。
+- 前からある日本語のコメント・ログ・テスト名は、そのコードを直すときに英語にする（まとめて訳すだけの変更はしない）
 
 ## 文書ファイル
-- AI への指示は `AGENTS.md` に書き、 .gitignore に登録する（git に入れない）。
+- AI への指示は `AGENTS.md` に書き、 .gitignore に登録する（git に入れない）。AI の道具の設定・スキル（`.pi/`）も同じ
 - ユーザーからの指摘は `FEEDBACKS.md` に書き、 .gitignore に登録する（git に入れない）。公開する文書では、この 2 つのファイルに触れない。
 - 開発・リリースの基本は、リポジトリ直下の `CONTRIBUTING.md`（動かす・確かめる・リリースの要点）。利用者向けの説明は `README.md`。
 - 詳細（設計・構成・リリースの細かい手順など）は `docs/` の `.md` に書き、`CONTRIBUTING.md` からリンクする。
-- 3 アプリ共通の決まり（リリースの形など）は works の `docs/` に書き、アプリ側は固有の手順だけにする。
+- アプリ共通の決まり（リリースの形など）は works の `docs/` に書き、アプリ側は固有の手順だけにする。
 
 ## 日本語の表現
 - 「端末」ではなく「デバイス」（CLI/TUI の terminal の意味なら「ターミナル」）を使う <!-- check-typos:ignore -->
@@ -36,6 +37,8 @@
 ## GitHub Actions
 
 - Ubuntu は `ubuntu-26.04`（2027 年度末まで）。`ubuntu-latest` は使わない。サーバー（pino-works-server）だけ `ubuntu-22.04`（[release.md](release.md) の「決まり」）
+- Windows は `windows-latest`。Linux と違い、配布物が動く OS の版は、ビルドした環境の版で変わらない（glibc のような縛りが無い）。版の入れ替わりで壊れたときに固定する
+- どのリポジトリも、CI で `check-docs`・`check-typos` を動かす。版を持つリポジトリ（アプリ・サーバー）は、タグを付けない `release-version check` も（一覧のファイルどうしの版のずれを、リリースの前に見つける）
 
 ## ツールの呼び方
 
@@ -44,12 +47,13 @@
 
 ## 誤字
 
-- 誤字を見つけたら、直すだけでなく、works の `scripts/typos.tsv` に `typo<TAB>誤り<TAB>正しい語` を足す（アプリにしか無い語や表現の決まりは、そのアプリの `scripts/typos.tsv`）。`check-typos` が、CI と pre-commit で同じ誤字を見つける
+- 誤字を見つけたら、直すだけでなく、works の `scripts/typos.tsv` に `typo<TAB>誤り<TAB>正しい語` を足す（アプリにしか無い語や表現の決まりは、そのアプリの `scripts/typos.tsv`）。`check-typos` が、CI で同じ誤字を見つける。手元では commit の前に動かす（pre-commit のフックは、まだ共通にしていない）
 - `check-typos` は git 管理のファイルだけを探す。git 管理していないメモ（`FEEDBACKS.md` など）は見ないので、書いたあと自分で読む
 
 ## 依存の版
 
 - 3pino の共通のリポジトリ（works・app-kit-web・ui-kit-web・viewer-kit-web・design-system・tauri-kit）と、GitHub Actions（`actions/*`）は、**どのアプリ・リポジトリも最新の版**にする。タグで固定して書く（`main` を直に読まない）
+- アプリとサーバーのあいだの固定（pino-works-server が読む disnans・offsave の共有の crate、disnans の CLI の試験が読む pino-works-server）も、同じく最新の正式版にする。ベータ版のタグは、`check-pins` の「最新」に数えない
 - `npx --yes -p github:3pino/works#<タグ> check-pins` で、遅れている固定を見つける。`--fix` でファイルを書き換える（そのあと、出力された `npm install "<名前>@<指定>"` と `cargo update -p <crate>` でロックファイルを更新する。ただの `npm install` は、git の依存を lock のコミットのままにする）。共通のリポジトリをリリースしたときと、アプリをリリースする前に実行する
 - ライブラリの `peerDependencies` は、使える最小の版を範囲（`>=`）で書く。最新にそろえるのは、`devDependencies` とアプリの依存
 - 置き換えているときは、`npm install "<名前>@<指定>"` で lock を更新し、型・試験・ビルドが通ることを確かめてから push する
@@ -58,4 +62,5 @@
 
 - 拡張性、つまりユーザーが自由に決められるような環境の整備を充実させるのが大原則。
 - devtoolsは開けるようにする。
+- Android の利用者は、全員 [Shizuku](https://shizuku.rikka.app/) を入れている前提にする。Shizuku で付けられる権限・設定（電池の最適化の対象外、通知の許可、`WRITE_SECURE_SETTINGS` など）は、設定画面への案内ではなく、確認の結果に「直す」の 1 つのボタンを置いて済ませる
 

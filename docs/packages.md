@@ -43,6 +43,10 @@ graph LR
   k --> ui
   k --> ds
 
+  w([widfull]) --> app
+  w --> ui
+  w --> ds
+
   explorer --> app
   explorer --> ui
   viewer --> app
@@ -74,11 +78,12 @@ graph LR
 
 上の npm パッケージとは別に、Tauri のプラグインは [`3pino/tauri-kit`](https://github.com/3pino/tauri-kit) に置く。
 
-| クレート | 役目 |
-| --- | --- |
-| `tauri-kit` | アプリの `lib.rs` の定型（`BuilderExt` の `with_single_instance`（2 つ目の起動の引数を受けるなら `with_single_instance_args`）・`with_updater`・`with_platform`、コマンド `commands::open_devtools`） |
-| `tauri-plugin-apk-updater` | Android で、GitHub Releases の APK を取って、インストーラーを開く |
-| `tauri-plugin-haptics` | Android で、操作の合図の短い振動。アプリの設定・サイレント・集中モードで止める。Web 側は `@3pino/app-kit-web/core/haptics` の `createHaptics` |
+| クレート | 役目 | 使うアプリ |
+| --- | --- | --- |
+| `tauri-kit` | アプリの `lib.rs` の定型（`BuilderExt` の `with_single_instance`（2 つ目の起動の引数を受けるなら `with_single_instance_args`）・`with_updater`・`with_platform`、コマンド `commands::open_devtools`） | すべて |
+| `tauri-plugin-apk-updater` | Android で、GitHub Releases の APK を取って、インストーラーを開く | kakiume 以外（kakiume は Android が無い） |
+| `tauri-plugin-haptics` | Android で、操作の合図の短い振動。アプリの設定・サイレント・集中モードで止める。Web 側は `@3pino/app-kit-web/core/haptics` の `createHaptics` | disnans・fixplor・widfull |
+| `tauri-plugin-pinohub` | pinohub との連携: 3pino Works Server のアドレスを尋ねる（Android は pinohub に、PC は pinohub の設定ファイル）。Android では、pinohub が渡す通知を受ける（`PinohubHandler`） | disnans・fixplor |
 
 - crates.io には出さない。`Cargo.toml` に **git の依存（タグ指定）**で書く: `{ git = "https://github.com/3pino/tauri-kit", tag = "vX.Y.Z" }`
 - `tauri-kit` の `with_platform(名前, &情報)` は、`window.<名前>` に OS の事実を入れる（Web 側は `configurePlatform({ globalName })`）。名前を `platform::DEFAULT_GLOBAL_NAME`（`__APP_PLATFORM__`）にすれば、Web 側の指定は要らない
@@ -86,7 +91,15 @@ graph LR
 - `apk-updater` は、`tauri.conf.json` の `plugins.apk-updater.repo`（`owner/name`）に、リリースを置くリポジトリを書く。APK の取得と最新のリリースの確認は、そのリポジトリだけを許す
 - JS 側からは `plugin:apk-updater|…` で呼ぶ。権限は `apk-updater:default`
 - `haptics` は、`.plugin(tauri_plugin_haptics::init())`（Android だけ）と権限 `haptics:default`。鳴らすのは、アプリの設定がオン・着信音がサイレントでない・集中モードが「すべて許可」のときだけ。JS からは `plugin:haptics|vibrate`・`plugin:haptics|set_enabled`
-- Kotlin の試験は、取り込むアプリの Android プロジェクトで `./gradlew :tauri-plugin-apk-updater:testDebugUnitTest :tauri-plugin-haptics:testDebugUnitTest`
+- Kotlin の試験は、tauri-kit の CI が動かす（`android-check/`。Rust や APK なしに、各プラグインの Kotlin をコンパイルして試験する）。取り込むアプリの Android プロジェクトでも、`./gradlew :tauri-plugin-apk-updater:testDebugUnitTest` のように動かせる
 - 1 つのアプリにしか要らない Android の処理は、共通にせず、アプリの `plugins/` に置く
 - 変えたらバージョンを上げて `git tag vX.Y.Z`。取り込む側は、`Cargo.toml` の `tag` を上げて、`cargo update -p <クレート名>` で `Cargo.lock` を直す
+
+### tauri-kit に足すときの注意
+
+1. プラグインの識別子と権限の名前は、共有の名前にする。あとで変えると、インストール済みの版の呼び出しが変わる（破壊的）
+2. リポジトリ名・署名などアプリごとのものは、`tauri.conf.json` の `plugins.<識別子>` で渡す（`apk-updater` の `repo` が例）
+3. Linux・Windows の差は cfg で閉じる
+4. tauri-kit の CI は、GStreamer などアプリ固有のシステムライブラリを入れない。それを要るものは移さないか、依存を feature で切り離す
+5. Kotlin の試験を持つプラグインは、`android-check/settings.gradle.kts` と CI のタスクに足す
 

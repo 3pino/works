@@ -10,13 +10,14 @@
 | [fixplor](https://github.com/3pino/fixplor) | ファイルエクスプローラー |
 | [kakiume](https://github.com/3pino/kakiume) | 日本語 IME（Windows の TSF・Linux の fcitx5）と、辞書・設定を編集するツール。Android は無い |
 | [offsave](https://github.com/3pino/offsave) | 友達どうしで、お互いのスクリーンタイムを見守るアプリ |
-| [pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐、Shizuku でのアプリのインストールと更新。通知の配達・デバイスどうしのやり取りはこれから。GPL-3.0 |
+| [pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐、Shizuku でのアプリのインストールと更新、3pino Works Server のアドレスの管理。通知の配達・デバイスどうしのやり取りは作っているところ。GPL-3.0 |
+| [widfull](https://github.com/3pino/widfull) | Android のロック画面・通知画面とクイック設定・ランチャーを、まとめてカスタマイズする。Android だけ（ベータ版） |
 
 ## サーバー
 
 | サーバー | 役目 |
 | --- | --- |
-| [pino-works-server](https://github.com/3pino/pino-works-server) | 3pino Works Server |
+| [pino-works-server](https://github.com/3pino/pino-works-server) | 3pino Works Server。disnans・offsave・pinohub のサーバーを 1 つのプロセスに載せたもの（`/disnans`・`/offsave`・`/pinohub`） |
 
 ## 共通パッケージ
 
@@ -27,7 +28,7 @@
 
 ## 共通の Tauri プラグイン（Rust・Kotlin）
 
-- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、`apk-updater`, `haptics`
+- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、`apk-updater`・`haptics`・`pinohub`（pinohub へのサーバーの問い合わせと、pinohub が渡す通知の受け口）
 
 ## アクション（GitHub Actions）
 

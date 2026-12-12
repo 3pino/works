@@ -15,3 +15,6 @@ jobs:
       - run: bash -n scripts/retry-transient.sh
       - run: bash -n scripts/release-create-draft.sh
       - run: node --test scripts/*.test.mjs
+      # The rules for every repository (docs/conventions.md), with this commit's tools
+      - run: node scripts/check-docs.mjs
+      - run: node scripts/check-typos.mjs
