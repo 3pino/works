@@ -44,7 +44,7 @@
 
 - [docs/packages.md](docs/packages.md): 共通パッケージの早見表と、どこに置くか
 - [docs/release.md](docs/release.md): GitHub Releases で出す手順と決まり
-- [docs/conventions.md](docs/conventions.md): そのほかの共通の決まり
+- [docs/conventions.md](docs/conventions.md): その他の共通の決まり
 
 ## ツール
 

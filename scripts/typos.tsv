@@ -36,3 +36,5 @@ word	re:アンインストーラ(?!ー)	アンインストーラー
 word	穴	未対応・未整備・未実装・対応範囲外・制約
 # The official names: 3pino Works has a lowercase p (the app names are in docs/conventions.md)
 typo	3Pino Works	3pino Works
+# Written in kanji: 「他のデバイス」「その他」
+word	ほか	他（「他の」「その他」）
