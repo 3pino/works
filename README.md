@@ -6,12 +6,12 @@
 
 | アプリ | 役目 |
 | --- | --- |
-| [disnans](https://github.com/3pino/disnans) | Discord代替のSNS |
+| [pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐、Shizuku でのアプリのインストールと更新、3pino Works Server のアドレスの管理。 |
+| [disnans](https://github.com/3pino/disnans) | チャットSNS |
 | [fixplor](https://github.com/3pino/fixplor) | ファイルエクスプローラー |
-| [kakiume](https://github.com/3pino/kakiume) | 日本語 IME（Windows の TSF・Linux の fcitx5）と、辞書・設定を編集するツール。Android は無い |
-| [offsave](https://github.com/3pino/offsave) | 友達どうしで、お互いのスクリーンタイムを見守るアプリ |
-| [pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐、Shizuku でのアプリのインストールと更新、3pino Works Server のアドレスの管理。通知の配達・デバイスどうしのやり取りは作っているところ。GPL-3.0 |
-| [widfull](https://github.com/3pino/widfull) | Android のロック画面・通知画面とクイック設定・ランチャーを、まとめてカスタマイズする。Android だけ（ベータ版） |
+| [kakiume](https://github.com/3pino/kakiume) | 日本語 IME（fcitx5, Windows） |
+| [offsave](https://github.com/3pino/offsave) | 相互見守り型スクリーンタイム |
+| [widfull](https://github.com/3pino/widfull) | （ベータ版）ロック画面・通知画面とクイック設定・ランチャーのカスタマイズ（Android） |
 
 ## サーバー
 
