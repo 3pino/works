@@ -62,6 +62,16 @@
 - `works` のタグで固定する。`npx --yes -p github:3pino/works#<タグ> <コマンド>`（コマンド: `make-app-icons`・`check-docs`・`check-typos`・`check-pins`・`release-version`）
 - シェルスクリプト（`retry-transient.sh` など）は、`curl` で同じタグから取って `bash` で動かす。リリースの手順は、アクション（[release.md](release.md)）を呼ぶ
 
+## SVG
+
+SVG はスクリプトを含められる。次のように、「描く側」と「配る側」に分けて扱う。
+
+- **描く側（クライアント）**: SVG は画像として扱うが、必ず `<img>` で描く（アドレス・data URL・Blob URL）。`<img>` ではスクリプトが動かず、外のものも読まない。DOM に直接入れない（`{@html}`・`innerHTML`・`<object>`・`<embed>`・`<iframe>`）。透けるので、サムネイルもプレビューも、市松模様の上に置く。ピクセルにするとき（コピーなど）は、`<img>` から canvas に描く。SVG は自分の大きさが小さいことがあるので、長辺 1024 px まで拡大してからにする
+  - 例外はアイコン: DOM に入れるのは、ui-kit-web の `registerIcon` を通したものだけ（`<script>`・イベント属性・`javascript:` のリンクを取り除く）
+- **配る側（サーバー）**: SVG・HTML・XHTML・XML・JS・CSS は、ブラウザが文書として開ける形では返さない。`Content-Disposition: attachment` と `X-Content-Type-Options: nosniff` を付ける（`<img>` は `Content-Disposition` を見ないので、これでも描ける）。拡張子から型を推測する表にも、これらは入れない（`application/octet-stream` に任せる）
+- **型の信じ方**: 送り手が言う型を、そのままアドレスに入れない。画像の `data:` アドレスに使う型は、`image/<英数字・.・+・->` の形だけを受け付ける
+- **現状**: Fixplor（一覧・プレビューで `<img>`、市松模様）と Pinohub（履歴とコピー）は、この形。pino-works-server は、disnans のファイルと Pinohub のクリップを `attachment`（どちらも `nosniff`）で返し、disnans は拡張子から SVG の型を付けない。そのため disnans の添付の SVG は、いまはファイルとして出る（画像として出すなら、この形に従う）
+
 ## 誤字
 
 - 誤字を見つけたら、直すだけでなく、works の `scripts/typos.tsv` に `typo<TAB>誤り<TAB>正しい語` を足す（アプリにしか無い語や表現の決まりは、そのアプリの `scripts/typos.tsv`）。`check-typos` が、CI で同じ誤字を見つける。手元では commit の前に動かす（pre-commit のフックは、まだ共通にしていない）
