@@ -10,7 +10,10 @@
 
 ## 文書ファイル
 - AI への指示は `AGENTS.md` に書き、 .gitignore に登録する（git に入れない）。AI の道具の設定・スキル（`.pi/`）も同じ
-- ユーザーからの指摘は `FEEDBACKS.md` に書き、 .gitignore に登録する（git に入れない）。公開する文書では、この 2 つのファイルに触れない。
+- ユーザーからの指摘は、**works の `FEEDBACKS.md` の 1 か所**に書き、 .gitignore に登録する（git に入れない）。アプリごとには分けない。公開する文書では、この 2 つのファイルに触れない。
+  - 見出しは `## [アプリ名] タイトル`（アプリ名はリポジトリ名: pinohub・disnans・fixplor・offsave・kakiume・widfull・pino-works-server・tauri-kit・ui-kit-web・app-kit-web・viewer-kit-web・design-system・works）。印は書く側は任意で、無いときは AI が内容から決めて付ける（迫うときだけ聞く）。複数のリポジトリにかかるときは、主な 1 つを付け、他は `対応` に書く
+  - AI は、アプリのリポジトリで作業するとき、このファイルからそのアプリの項目を読む（各リポジトリの `AGENTS.md` に、そう書く）。対応したら、同じ項目に `対応` と `状態` を書く
+  - 確認が済んだ項目（ユーザーが確認したと言ったもの）は、AI が `FEEDBACKS_archive/<年>-<月>.md` へ移す（こちらも .gitignore に登録する）。無いときは作る
 - 開発・リリースの基本は、リポジトリ直下の `CONTRIBUTING.md`（動かす・確かめる・リリースの要点）。利用者向けの説明は `README.md`。
 - 詳細（設計・構成・リリースの細かい手順など）は `docs/` の `.md` に書き、`CONTRIBUTING.md` からリンクする。
 - アプリ共通の決まり（リリースの形など）は works の `docs/` に書き、アプリ側は固有の手順だけにする。
