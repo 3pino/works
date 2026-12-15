@@ -19,7 +19,7 @@
 
 | サーバー | 役目 |
 | --- | --- |
-| [pino-works-server](https://github.com/3pino/pino-works-server) | 3pino Works Server。Disnans・Offsave・Pinohub のサーバーを 1 つのプロセスに載せたもの（`/disnans`・`/offsave`・`/pinohub`） |
+| [pino-works-server](https://github.com/3pino/pino-works-server) | 3pino Works Server。Pinohub・Disnans・Offsave のサーバーを 1 つのプロセスに載せたもの(`/pinohub`・`/disnans`・`/offsave`) |
 
 ## 共通パッケージ
 
