@@ -5,8 +5,10 @@
 # Any other failure (compile error, failing test, ...) is not retried and fails as is.
 # Android builds, for example, sometimes fail with 429 when Gradle fetches from Maven Central.
 #
-# TRIES      max attempts (default 4)
-# WAIT_BASE  seconds to wait before the nth retry: WAIT_BASE * n (default 30)
+# TRIES      max attempts (default 5)
+# WAIT_BASE  seconds to wait before the nth retry: WAIT_BASE * n (default 60; with 5 attempts the waits are
+#            60 + 120 + 180 + 240 = 10 minutes. 4 attempts at 30 seconds (3 minutes in all) was not enough
+#            for a 429 from Maven Central that lasted longer)
 #
 # To retry another kind of transient failure, add its pattern to PATTERNS.
 set -uo pipefail
@@ -17,8 +19,8 @@ PATTERNS=(
   'HTTP 429'
 )
 
-tries="${TRIES:-4}"
-wait_base="${WAIT_BASE:-30}"
+tries="${TRIES:-5}"
+wait_base="${WAIT_BASE:-60}"
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 
