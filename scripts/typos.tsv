@@ -38,3 +38,8 @@ word	穴	未対応・未整備・未実装・対応範囲外・制約
 typo	3Pino Works	3pino Works
 # Written in kanji: 「他のデバイス」「その他」
 word	ほか	他（「他の」「その他」）
+# Not spoken Japanese: 「確かめる」 is 「確認する」
+word	確かめ	確認（「確認する」「確認できる」）
+# 「口」 for an interface is a metaphor: say what it is (interface, API, function, the receiving side, entry point). Real words with 口 (人口・口座・蛇口・受話口) are not found
+word	re:(入り?口|受け口|差し込み口|差込口|出入り?口|入力口|窓口)	直接の語（インターフェース・API・関数・受け取る側・エントリーポイント・受付など）
+word	re:(?<![人戸河火坑銀洗傷虫蛇噴吹開話])口(?=[をがはにへからのでもだけとや。、」）)])	直接の語（インターフェース・API・関数・受け取る側・エントリーポイントなど）

@@ -60,7 +60,7 @@ graph LR
 
 ## どこに置くか
 
-1. **色・余白・クラスの見た目** → `design-system`（`ui-kit-web` の `<style>` には書かない。`src/noStyle.test.ts` が確かめる）
+1. **色・余白・クラスの見た目** → `design-system`（`ui-kit-web` の `<style>` には書かない。`src/noStyle.test.ts` が確認する）
 2. **アプリの言葉も画面の状態も持たない、小さな部品** → `ui-kit-web`
 3. **画面に依らない処理、アプリ全体の状態（トースト・戻る操作など）** → `app-kit-web`
 4. **写真・PDF の全画面表示** → `viewer-kit-web`

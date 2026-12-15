@@ -79,6 +79,21 @@ test('the shared list: both spellings, each side', () => {
   assert.deepEqual(found('フォルダー ブラウザー'), ['フォルダ', 'ブラウザ']);
 });
 
+test('the shared list: spoken wording (確かめ) and 口 for an interface are found; real words with 口 are not', () => {
+  const list = parseList(readFileSync(new URL('./typos.tsv', import.meta.url), 'utf8'));
+  const hit = (text) => findTypos({ files: ['a.ts'], readFile: () => text, list }).length;
+  assert.equal(hit('確かめる'), 1);
+  assert.equal(hit('確認する'), 0);
+  // a metaphor: an entrance, a receiving side, a window, a hook
+  for (const bad of ['入口', '入り口', '受け口', '窓口', '差し込み口', '同期の口へ', '口が無い', 'この口だけ', 'この口。']) {
+    assert.ok(hit(bad) >= 1, bad);
+  }
+  // real words
+  for (const ok of ['人口は増える', '口座を作る', '蛇口', '受話口から', '傷口に', '口調', '口コミ']) {
+    assert.equal(hit(ok), 0, ok);
+  }
+});
+
 test('word: checked in user docs', () => {
   const files = { 'README.md': '* 端末で開く\n', 'docs/design.md': '端末\n', 'docs/guide.md': '端末\n' };
   const r = search(files, 'word\t端末\tデバイス\n');
