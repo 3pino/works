@@ -55,7 +55,7 @@
   ```
 
 - アプリのアイコンとファビコン（`public/icon.svg`）は、`make-app-icons` の色のままにする（アプリごとに明るさを変えない）
-- それ以外のアイコン（kakiume の IME の状態表示など）は、アプリのスクリプトで作り、`icons` の後ろにつなぐ
+- それ以外のアイコン（Kakiume の IME の状態表示など）は、アプリのスクリプトで作り、`icons` の後ろにつなぐ
 
 ## GitHub Actions
 
@@ -77,7 +77,7 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
   - 例外はアイコン: DOM に入れるのは、ui-kit-web の `registerIcon` を通したものだけ（`<script>`・イベント属性・`javascript:` のリンクを取り除く）
 - **配る側（サーバー）**: SVG・HTML・XHTML・XML・JS・CSS は、ブラウザが文書として開ける形では返さない。`Content-Disposition: attachment` と `X-Content-Type-Options: nosniff` を付ける（`<img>` は `Content-Disposition` を見ないので、これでも描ける）。拡張子から型を推測する表にも、これらは入れない（`application/octet-stream` に任せる）
 - **型の信じ方**: 送り手が言う型を、そのままアドレスに入れない。画像の `data:` アドレスに使う型は、`image/<英数字・.・+・->` の形だけを受け付ける
-- **現状**: Fixplor（一覧・プレビューで `<img>`、市松模様）と Pinohub（履歴とコピー）は、この形。pino-works-server は、disnans のファイルと Pinohub のクリップを `attachment`（どちらも `nosniff`）で返し、disnans は拡張子から SVG の型を付けない。そのため disnans の添付の SVG は、いまはファイルとして出る（画像として出すなら、この形に従う）
+- **現状**: Fixplor（一覧・プレビューで `<img>`、市松模様）と Pinohub（履歴とコピー）は、この形。pino-works-server は、Disnans のファイルと Pinohub のクリップを `attachment`（どちらも `nosniff`）で返し、Disnans は拡張子から SVG の型を付けない。そのため Disnans の添付の SVG は、いまはファイルとして出る（画像として出すなら、この形に従う）
 
 ## 誤字
 
@@ -87,7 +87,7 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 ## 依存の版
 
 - 3pino の共通のリポジトリ（works・app-kit-web・ui-kit-web・viewer-kit-web・design-system・tauri-kit）と、GitHub Actions（`actions/*`）は、**どのアプリ・リポジトリも最新の版**にする。タグで固定して書く（`main` を直に読まない）
-- アプリとサーバーのあいだの固定（pino-works-server が読む disnans・offsave の共有の crate、disnans の CLI の試験が読む pino-works-server）も、同じく最新の正式版にする。ベータ版のタグは、`check-pins` の「最新」に数えない
+- アプリとサーバーのあいだの固定（pino-works-server が読む disnans・offsave の共有の crate、Disnans の CLI の試験が読む pino-works-server）も、同じく最新の正式版にする。ベータ版のタグは、`check-pins` の「最新」に数えない
 - `npx --yes -p github:3pino/works#<タグ> check-pins` で、遅れている固定を見つける。`--fix` でファイルを書き換える（そのあと、出力された `npm install "<名前>@<指定>"` と `cargo update -p <crate>` でロックファイルを更新する。ただの `npm install` は、git の依存を lock のコミットのままにする）。`package-lock.json` が `package.json` の固定と違う版を持っているとき（ビルドは lock の古い版を使う）も、同じく見つける。共通のリポジトリをリリースしたときと、アプリをリリースする前に実行する
 - ライブラリの `peerDependencies` は、使える最小の版を範囲（`>=`）で書く。最新にそろえるのは、`devDependencies` とアプリの依存
 - 置き換えているときは、`npm install "<名前>@<指定>"` で lock を更新し、型・試験・ビルドが通ることを確認してから push する

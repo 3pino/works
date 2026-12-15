@@ -1,6 +1,6 @@
 # アプリを GitHub Releases で出す
 
-3pino Works のアプリ（デスクトップ・Android）は、GitHub Releases で配る。ストアには出さない。出す OS・形式はアプリごとに違う（kakiume は Android も AppImage も無い）。
+3pino Works のアプリ（デスクトップ・Android）は、GitHub Releases で配る。ストアには出さない。出す OS・形式はアプリごとに違う（Kakiume は Android も AppImage も無い）。
 共通の手順は、このリポジトリの**アクション**と**ツール**にまとめてある。アプリの `release.yml` は、それを呼ぶ形にして、アプリ固有の部分（ビルドの設定・同梱物の確認・サーバーなど）だけを持つ。
 アプリ固有の手順は、各アプリの `CONTRIBUTING.md` と `docs/release.md` に書く。
 
@@ -40,7 +40,7 @@ git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここ�
 版を `X.Y.Z-beta.N`（例 `0.3.0-beta.1`）にすると、ベータ版として出る。手順は同じ（`release-version bump 0.3.0-beta.1`、タグ `v0.3.0-beta.1`）。
 
 - 下書きも公開も**プレリリース**になり、「最新」にはならない。`releases/latest`（とその `latest.json`）は、前の正式版から変わらない。なので、各アプリの更新確認には出ない
-- 入れるのは pinohub から（「アプリ」→「ベータ版」をオン。`releases.atom` でプレリリースを見つける）
+- 入れるのは Pinohub から（「アプリ」→「ベータ版」をオン。`releases.atom` でプレリリースを見つける）
 - 版の並びは semver: `0.3.0-beta.1` < `0.3.0-beta.2` < `0.3.0`。ベータ版を入れた人にも、正式版 `0.3.0` が更新として出る
 - Android の versionCode は `-beta.N` を見ない（ベータ版と正式版で同じ）。上書きのインストールはできる
 - `beta` 以外（`rc`・`alpha`）や、`+` のビルド情報は使わない
@@ -95,7 +95,7 @@ jobs:
 
 デスクトップのビルド（`tauri-apps/tauri-action`）は、アプリごとに設定（作業場所・依存ライブラリ・キャッシュ）が違うので、アプリの `release.yml` に書く。`releaseId` には `release-create` の出力を渡す。
 
-`tauri-action` を使わず、自分でビルドして載せてもよい（kakiume: IME 本体の C++・Rust と、ツールの Tauri を合わせて 1 つの `.deb`・インストーラーにする）。そのときも、配布物と `.sig` を下の「名前」で下書きへ載せれば（`gh release upload <タグ> <ファイル>`）、`release-publish` がそのまま使える。
+`tauri-action` を使わず、自分でビルドして載せてもよい（Kakiume: IME 本体の C++・Rust と、ツールの Tauri を合わせて 1 つの `.deb`・インストーラーにする）。そのときも、配布物と `.sig` を下の「名前」で下書きへ載せれば（`gh release upload <タグ> <ファイル>`）、`release-publish` がそのまま使える。
 
 ### 出す形式が違うアプリ
 

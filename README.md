@@ -19,7 +19,7 @@
 
 | サーバー | 役目 |
 | --- | --- |
-| [pino-works-server](https://github.com/3pino/pino-works-server) | 3pino Works Server。disnans・offsave・pinohub のサーバーを 1 つのプロセスに載せたもの（`/disnans`・`/offsave`・`/pinohub`） |
+| [pino-works-server](https://github.com/3pino/pino-works-server) | 3pino Works Server。Disnans・Offsave・Pinohub のサーバーを 1 つのプロセスに載せたもの（`/disnans`・`/offsave`・`/pinohub`） |
 
 ## 共通パッケージ
 
@@ -30,7 +30,7 @@
 
 ## 共通の Tauri プラグイン（Rust・Kotlin）
 
-- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、`apk-updater`・`haptics`・`pinohub`（pinohub へのサーバーの問い合わせと、pinohub が渡す通知を受け取る部品）
+- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、`apk-updater`・`haptics`・`pinohub`（Pinohub へのサーバーの問い合わせと、Pinohub が渡す通知を受け取る部品）
 
 ## アクション（GitHub Actions）
 

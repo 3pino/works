@@ -14,7 +14,7 @@
 
 このリポジトリ（`works`）は、パッケージではなく、アプリの作り方・出し方の決まりとツールの置き場です（[release.md](release.md)・[conventions.md](conventions.md)）。
 
-ファイルエクスプローラーの部品 `@3pino/explorer-kit` は、fixplor だけが使うので、この一覧には入れません。fixplor の中のパッケージ（[`packages/explorer-kit`](https://github.com/3pino/fixplor/tree/main/packages/explorer-kit)）で、単独のリポジトリはありません。
+ファイルエクスプローラーの部品 `@3pino/explorer-kit` は、Fixplor だけが使うので、この一覧には入れません。fixplor の中のパッケージ（[`packages/explorer-kit`](https://github.com/3pino/fixplor/tree/main/packages/explorer-kit)）で、単独のリポジトリはありません。
 
 ## 依存の向き
 
@@ -81,9 +81,9 @@ graph LR
 | クレート | 役目 | 使うアプリ |
 | --- | --- | --- |
 | `tauri-kit` | アプリの `lib.rs` の定型（`BuilderExt` の `with_single_instance`（2 つ目の起動の引数を受けるなら `with_single_instance_args`）・`with_updater`・`with_platform`、コマンド `commands::open_devtools`） | すべて |
-| `tauri-plugin-apk-updater` | Android で、GitHub Releases の APK を取って、インストーラーを開く | kakiume 以外（kakiume は Android が無い） |
-| `tauri-plugin-haptics` | Android で、操作の合図の短い振動。アプリの設定・サイレント・集中モードで止める。Web 側は `@3pino/app-kit-web/core/haptics` の `createHaptics` | disnans・fixplor・widfull |
-| `tauri-plugin-pinohub` | pinohub との連携: 3pino Works Server のアドレスを尋ねる（Android は pinohub に、PC は pinohub の設定ファイル）。Android では、pinohub が渡す通知を受ける（`PinohubHandler`） | disnans・fixplor |
+| `tauri-plugin-apk-updater` | Android で、GitHub Releases の APK を取って、インストーラーを開く | Kakiume 以外（Kakiume は Android が無い） |
+| `tauri-plugin-haptics` | Android で、操作の合図の短い振動。アプリの設定・サイレント・集中モードで止める。Web 側は `@3pino/app-kit-web/core/haptics` の `createHaptics` | Disnans・Fixplor・Widfull |
+| `tauri-plugin-pinohub` | Pinohub との連携: 3pino Works Server のアドレスを尋ねる（Android は Pinohub に、PC は Pinohub の設定ファイル）。Android では、Pinohub が渡す通知を受ける（`PinohubHandler`） | Disnans・Fixplor |
 
 - crates.io には出さない。`Cargo.toml` に **git の依存（タグ指定）**で書く: `{ git = "https://github.com/3pino/tauri-kit", tag = "vX.Y.Z" }`
 - `tauri-kit` の `with_platform(名前, &情報)` は、`window.<名前>` に OS の事実を入れる（Web 側は `configurePlatform({ globalName })`）。名前を `platform::DEFAULT_GLOBAL_NAME`（`__APP_PLATFORM__`）にすれば、Web 側の指定は要らない
