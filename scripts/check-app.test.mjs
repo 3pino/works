@@ -11,7 +11,7 @@ const apps = loadApps();
 const ICON = '<path d="M3 5v14"/><circle cx="8" cy="7" r="4"/>';
 const app = {
   id: 'demo',
-  name: 'demo',
+  name: 'Demo',
   description: 'ためし',
   repo: '3pino/demo',
   hue: 144,
@@ -45,10 +45,11 @@ test('validate: catches the mistakes', () => {
   assert.match(validate([{ ...app, platforms: ['linux'] }]).join(), /androidCertSha256/);
   assert.match(validate([{ ...app, icon: '<path d="M3 5v14" />' }]).join(), /canonicalIcon/);
   assert.match(validate([app, app]).join(), /twice/);
+  assert.match(validate([{ ...app, name: 'demo' }]).join(), /official name/);
 });
 
 test('readmeRows: beta apps say so', () => {
-  assert.deepEqual(readmeRows([{ ...app, beta: true }]), ['| [demo](https://github.com/3pino/demo) | （ベータ版）ためし |']);
+  assert.deepEqual(readmeRows([{ ...app, beta: true }]), ['| [Demo](https://github.com/3pino/demo) | （ベータ版）ためし |']);
 });
 
 function repo(files) {

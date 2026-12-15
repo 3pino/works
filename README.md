@@ -4,16 +4,16 @@
 
 ## アプリ
 
-一覧の元は [apps.json](apps.json)（名前・説明・リポジトリ・色味・ロゴの線画・識別子・作る OS・署名の鍵）。他のリポジトリは、タグで固定して読むか、`check-app` で照らし合わせる。
+一覧の元は [apps.json](apps.json)（正式名称・説明・リポジトリ・色味・ロゴの線画・識別子・作る OS・署名の鍵）。他のリポジトリは、タグで固定して読むか、`check-app` で照らし合わせる。
 
 | アプリ | 役目 |
 | --- | --- |
-| [pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐、Shizuku でのアプリのインストールと更新、3pino Works Server のアドレスの管理 |
-| [disnans](https://github.com/3pino/disnans) | Discord の代わりの SNS |
-| [fixplor](https://github.com/3pino/fixplor) | ファイルエクスプローラー |
-| [kakiume](https://github.com/3pino/kakiume) | 日本語 IME（fcitx5, Windows） |
-| [offsave](https://github.com/3pino/offsave) | 友達どうしで、スクリーンタイムを見守る |
-| [widfull](https://github.com/3pino/widfull) | （ベータ版）ロック画面・通知・ランチャーのカスタム |
+| [Pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐、Shizuku でのアプリのインストールと更新、3pino Works Server のアドレスの管理 |
+| [Disnans](https://github.com/3pino/disnans) | Discord の代わりの SNS |
+| [Fixplor](https://github.com/3pino/fixplor) | ファイルエクスプローラー |
+| [Kakiume](https://github.com/3pino/kakiume) | 日本語 IME（fcitx5, Windows） |
+| [Offsave](https://github.com/3pino/offsave) | 友達どうしで、スクリーンタイムを見守る |
+| [Widfull](https://github.com/3pino/widfull) | （ベータ版）ロック画面・通知・ランチャーのカスタム |
 
 ## サーバー
 

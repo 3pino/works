@@ -48,6 +48,7 @@ export function validate(apps) {
     for (const k of ['name', 'description', 'repo', 'icon', 'identifier']) {
       if (typeof a[k] !== 'string' || !a[k]) errors.push(`${at}: ${k} is missing`);
     }
+    if (a.name && !/^[A-Z]/.test(a.name)) errors.push(`${at}: name is the official name, first letter upper-case (docs/conventions.md)`);
     if (a.repo && !/^[\w.-]+\/[\w.-]+$/.test(a.repo)) errors.push(`${at}: repo must be owner/name`);
     if (!Number.isInteger(a.hue) || a.hue < 0 || a.hue > 359) errors.push(`${at}: hue must be 0 to 359`);
     if (a.icon && canonicalIcon(`<svg>${a.icon}</svg>`) !== a.icon) errors.push(`${at}: icon is not in the form of canonicalIcon`);

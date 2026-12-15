@@ -2,7 +2,7 @@
   "apps": [
     {
       "id": "pinohub",
-      "name": "pinohub",
+      "name": "Pinohub",
       "description": "スーパーアプリ: tailnet と AdGuard の常駐、Shizuku でのアプリのインストールと更新、3pino Works Server のアドレスの管理",
       "repo": "3pino/pinohub",
       "hue": 170,
@@ -18,7 +18,7 @@
     },
     {
       "id": "disnans",
-      "name": "disnans",
+      "name": "Disnans",
       "description": "Discord の代わりの SNS",
       "repo": "3pino/disnans",
       "hue": 248,
@@ -34,7 +34,7 @@
     },
     {
       "id": "fixplor",
-      "name": "fixplor",
+      "name": "Fixplor",
       "description": "ファイルエクスプローラー",
       "repo": "3pino/fixplor",
       "hue": 104,
@@ -50,7 +50,7 @@
     },
     {
       "id": "kakiume",
-      "name": "kakiume",
+      "name": "Kakiume",
       "description": "日本語 IME（fcitx5, Windows）",
       "repo": "3pino/kakiume",
       "hue": 8,
@@ -64,7 +64,7 @@
     },
     {
       "id": "offsave",
-      "name": "offsave",
+      "name": "Offsave",
       "description": "友達どうしで、スクリーンタイムを見守る",
       "repo": "3pino/offsave",
       "hue": 144,
@@ -80,7 +80,7 @@
     },
     {
       "id": "widfull",
-      "name": "widfull",
+      "name": "Widfull",
       "description": "ロック画面・通知・ランチャーのカスタム",
       "repo": "3pino/widfull",
       "hue": 215,
