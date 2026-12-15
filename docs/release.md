@@ -28,7 +28,7 @@ lock app/src-tauri
 ```
 
 ```sh
-npx --yes -p github:3pino/works#v0.17.2 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
+npx --yes -p github:3pino/works#v0.17.3 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
 git commit -am "v0.3.0" && git push
 git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここから release.yml が動く
 ```
@@ -52,7 +52,7 @@ git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここ�
 | アクション | 役目 | 主な入力 |
 | --- | --- | --- |
 | `release-create` | 版の照合と、下書きのリリース。`checkout` のあとに置く | `app`、`body`（任意）。出力 `version`・`release-id` |
-| `android-apk` | 署名つきの APK を作り、タグのときは下書きへ載せる。`checkout`・Node・Java 21・Rust（`aarch64-linux-android`）・`npm ci` のあとに置く | `app`、`version`、`keystore-base64`・`keystore-password`（Secrets）、`key-alias`、`project-path`、`sdk-packages`、`upload-artifact` |
+| `android-apk` | 署名つきの APK を作り、タグのときは下書きへ載せる。Gradle の依存はキャッシュする（Maven Central の 429 は、同じ runner では待っても続くことがあるため。キーの頭 `gradle-<OS>-` はアプリの `ci.yml` の Gradle のキャッシュと同じにする。`main` の CI が保存したものを、タグの実行が使う）。`checkout`・Node・Java 21・Rust（`aarch64-linux-android`）・`npm ci` のあとに置く | `app`、`version`、`keystore-base64`・`keystore-password`（Secrets）、`key-alias`、`project-path`、`sdk-packages`、`upload-artifact` |
 | `release-publish` | `latest.json` を作って添付し、下書きを外して公開する（ベータ版はプレリリースとして）。`needs` に全ビルドを入れる。`checkout` は要らない | `app`、`version` |
 
 ```yaml
@@ -65,7 +65,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: create
-        uses: 3pino/works/.github/actions/release-create@v0.17.2
+        uses: 3pino/works/.github/actions/release-create@v0.17.3
         with:
           app: fixplor
 
@@ -74,7 +74,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       # checkout, setup-node, setup-java, rust-toolchain, npm ci ...
-      - uses: 3pino/works/.github/actions/android-apk@v0.17.2
+      - uses: 3pino/works/.github/actions/android-apk@v0.17.3
         with:
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
@@ -87,7 +87,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
     steps:
-      - uses: 3pino/works/.github/actions/release-publish@v0.17.2
+      - uses: 3pino/works/.github/actions/release-publish@v0.17.3
         with:
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
@@ -108,7 +108,7 @@ jobs:
 | `nsis` | `windows-x86_64`・`windows-x86_64-nsis` |
 
 ```yaml
-      - uses: 3pino/works/.github/actions/release-publish@v0.17.2
+      - uses: 3pino/works/.github/actions/release-publish@v0.17.3
         with:
           app: kakiume
           version: ${{ needs.create-release.outputs.version }}

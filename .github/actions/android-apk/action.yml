@@ -42,6 +42,24 @@ outputs:
 runs:
   using: composite
   steps:
+    # Gradle's downloads (Kotlin plugin and the rest) come from Maven Central, which answers 429 to a runner now and then,
+    # and the waits of retry-transient.sh do not help when the whole runner is limited. So the downloads are cached.
+    # The key prefix (gradle-<os>-) is the one the apps' ci.yml use, so a run on a tag restores what the latest CI run on main saved.
+    - id: gradle-key
+      name: Find the Gradle files of the app
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project-path }}
+      run: |
+        if [ "$PROJECT" = . ]; then echo "prefix=" >> "$GITHUB_OUTPUT"; else echo "prefix=$PROJECT/" >> "$GITHUB_OUTPUT"; fi
+    - name: Cache Gradle's downloads
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: gradle-${{ runner.os }}-${{ hashFiles(format('{0}src-tauri/gen/android/**/*.gradle*', steps.gradle-key.outputs.prefix), format('{0}src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties', steps.gradle-key.outputs.prefix), format('{0}src-tauri/plugins/**/*.kts', steps.gradle-key.outputs.prefix)) }}
+        restore-keys: gradle-${{ runner.os }}-
     - name: Install the NDK
       shell: bash
       env:
