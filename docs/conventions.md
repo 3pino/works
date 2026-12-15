@@ -51,7 +51,7 @@
 - `package.json` の `icons` に、タグで固定して書く:
 
   ```json
-  "icons": "npx --yes -p github:3pino/works#v0.16.0 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
+  "icons": "npx --yes -p github:3pino/works#v0.17.0 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
   ```
 
 - アプリのアイコンとファビコン（`public/icon.svg`）は、`make-app-icons` の色のままにする（アプリごとに明るさを変えない）
@@ -62,10 +62,11 @@
 - Ubuntu は `ubuntu-26.04`（2027 年度末まで）。`ubuntu-latest` は使わない。サーバー（pino-works-server）だけ `ubuntu-22.04`（[release.md](release.md) の「決まり」）
 - Windows は `windows-latest`。Linux と違い、配布物が動く OS の版は、ビルドした環境の版で変わらない（glibc のような縛りが無い）。版の入れ替わりで壊れたときに固定する
 - どのリポジトリも、CI で `check-docs`・`check-typos` を動かす。版を持つリポジトリ（アプリ・サーバー）は、タグを付けない `release-version check` も（一覧のファイルどうしの版のずれを、リリースの前に見つける）
+- アプリのリポジトリは、CI で `check-app <id>` も動かす（[apps.json](../apps.json) の色味・ロゴ・識別子・更新の鍵・作る OS と、リポジトリが一致するか）。アプリを足すとき、色味やロゴを変えるときは、先に apps.json を変えて works をリリースする
 
 ## ツールの呼び方
 
-- `works` のタグで固定する。`npx --yes -p github:3pino/works#<タグ> <コマンド>`（コマンド: `make-app-icons`・`check-docs`・`check-typos`・`check-pins`・`release-version`）
+- `works` のタグで固定する。`npx --yes -p github:3pino/works#<タグ> <コマンド>`（コマンド: `make-app-icons`・`check-app`・`check-docs`・`check-typos`・`check-pins`・`release-version`）
 - シェルスクリプト（`retry-transient.sh` など）は、`curl` で同じタグから取って `bash` で動かす。リリースの手順は、アクション（[release.md](release.md)）を呼ぶ
 
 ## SVG

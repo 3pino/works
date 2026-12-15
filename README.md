@@ -4,14 +4,16 @@
 
 ## アプリ
 
+一覧の元は [apps.json](apps.json)（名前・説明・リポジトリ・色味・ロゴの線画・識別子・作る OS・署名の鍵）。他のリポジトリは、タグで固定して読むか、`check-app` で照らし合わせる。
+
 | アプリ | 役目 |
 | --- | --- |
-| [pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐、Shizuku でのアプリのインストールと更新、3pino Works Server のアドレスの管理。 |
-| [disnans](https://github.com/3pino/disnans) | チャットSNS |
+| [pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐、Shizuku でのアプリのインストールと更新、3pino Works Server のアドレスの管理 |
+| [disnans](https://github.com/3pino/disnans) | Discord の代わりの SNS |
 | [fixplor](https://github.com/3pino/fixplor) | ファイルエクスプローラー |
 | [kakiume](https://github.com/3pino/kakiume) | 日本語 IME（fcitx5, Windows） |
-| [offsave](https://github.com/3pino/offsave) | 相互見守り型スクリーンタイム |
-| [widfull](https://github.com/3pino/widfull) | （ベータ版）ロック画面・通知画面とクイック設定・ランチャーのカスタマイズ（Android） |
+| [offsave](https://github.com/3pino/offsave) | 友達どうしで、スクリーンタイムを見守る |
+| [widfull](https://github.com/3pino/widfull) | （ベータ版）ロック画面・通知・ランチャーのカスタム |
 
 ## サーバー
 
@@ -56,6 +58,7 @@
 | [scripts/make-app-icons.mjs](scripts/make-app-icons.mjs) | 線画の `icon.svg` と `--hue` から、アプリアイコン一式とファビコンを作る（`inkscape` が要る） |
 | [scripts/check-docs.mjs](scripts/check-docs.mjs) | Markdown の相対リンクとアンカーを検査する |
 | [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す |
+| [scripts/check-app.mjs](scripts/check-app.mjs) | アプリのリポジトリを [apps.json](apps.json) と照らし合わせる（`check-app <id>`: `icon.svg`・`--hue`・識別子・更新の鍵・作る OS）。ui-kit-web では `check-app --brand-icons src/brandIcons.ts` |
 | [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino のリポジトリと `actions/*` の固定が最新の版か、`package-lock.json` がその版を持っているかを確認する（`--fix` で書き換える） |
 | [scripts/retry-transient.sh](scripts/retry-transient.sh) | 一時的な失敗（429）を待ってやり直す |
 
