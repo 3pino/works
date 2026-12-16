@@ -10,7 +10,12 @@
 //   Cargo     git = "https://github.com/3pino/<repo>", tag = "vX.Y.Z"
 //   works     github:3pino/works#vX.Y.Z (npx)  /  raw.githubusercontent.com/3pino/works/vX.Y.Z/...  /  3pino/works/.github/actions/<name>@vX.Y.Z
 //   Actions   actions/<name>@vN  (the latest major version)
+//   reusable  3pino/works/.github/workflows/<name>.yml@vX.Y.Z
 // The latest version is the highest tag of the repository (git ls-remote). Every app uses the latest versions (docs/conventions.md).
+// Android: the versions in android.json (next to this script's directory) are compared too: the Android Gradle plugin,
+// Gradle (gradle-wrapper.properties), compileSdk / targetSdk, the NDK, and Java (`java-version:` in workflows,
+// java-N-openjdk in docs). minSdk is each app's (check-app). Actions outside actions/* (gradle/actions/setup-gradle,
+// android-actions/setup-android, ...) are not checked: check them by hand.
 // A line containing `check-pins:ignore` is skipped.
 // Also checked: a package-lock.json next to a package.json must hold the version that package.json pins for each
 // 3pino git dependency (a plain `npm install` keeps the commit that is already locked, so the build would use an older version).
@@ -35,6 +40,7 @@ export const PATTERNS = [
   { kind: 'full', re: /github\.com\/(?<repo>3pino\/[\w-]+?)(?:\.git)?"[^\n]*?tag\s*=\s*"(?<version>v\d+\.\d+\.\d+)"/g },
   { kind: 'full', re: /raw\.githubusercontent\.com\/(?<repo>3pino\/[\w-]+)\/(?<version>v\d+\.\d+\.\d+)\//g },
   { kind: 'full', re: /uses:\s*(?<repo>3pino\/[\w-]+)\/\.github\/actions\/[\w-]+@(?<version>v\d+\.\d+\.\d+)/g },
+  { kind: 'full', re: /uses:\s*(?<repo>3pino\/[\w-]+)\/\.github\/workflows\/[\w.-]+@(?<version>v\d+\.\d+\.\d+)/g },
   { kind: 'major', re: /uses:\s*(?<repo>actions\/[\w-]+)@(?<version>v\d+)\b/g },
 ];
 
@@ -63,6 +69,37 @@ export function findPins(text) {
     }
   }
   return pins.sort((a, b) => a.index - b.index);
+}
+
+export const ANDROID_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'android.json');
+
+/** Each captures the value in `version`; `key` names it in android.json. */
+export const ANDROID_PATTERNS = [
+  { key: 'agp', re: /com\.android\.tools\.build:gradle:(?<version>\d+\.\d+\.\d+)/g },
+  { key: 'agp', re: /id\("com\.android\.(?:application|library)"\)\s+version\s+"(?<version>\d+\.\d+\.\d+)"/g },
+  { key: 'gradle', re: /distributions\/gradle-(?<version>\d+\.\d+(?:\.\d+)?)-(?:bin|all)\.zip/g },
+  { key: 'compileSdk', re: /\bcompileSdk\s*=\s*(?<version>\d+)\b/g },
+  { key: 'targetSdk', re: /\btargetSdk\s*=\s*(?<version>\d+)\b/g },
+  { key: 'ndk', re: /(?:ndk[;/]|NDK_VERSION:\s*|ndk-version:\s*|ndkVersion\s*=\s*")(?<version>\d+\.\d+\.\d+)/g },
+  { key: 'java', re: /java-version:\s*['"]?(?<version>\d+)\b/g },
+  { key: 'java', re: /java-(?<version>\d+)-openjdk/g },
+];
+
+/** Android versions in a file's text that differ from `table`: [{ line, key, version, latest, index }]. */
+export function androidPins(text, table) {
+  const out = [];
+  const lines = text.split('\n');
+  for (const { key, re } of ANDROID_PATTERNS) {
+    for (const m of text.matchAll(re)) {
+      const line = text.slice(0, m.index).split('\n').length;
+      if (lines[line - 1].includes(IGNORE_MARKER)) continue;
+      const want = String(table[key]);
+      if (m.groups.version === want) continue;
+      const index = m.index + m[0].lastIndexOf(m.groups.version);
+      out.push({ line, key, version: m.groups.version, latest: want, index });
+    }
+  }
+  return out.sort((a, b) => a.index - b.index);
 }
 
 /** The latest version among tags: the highest vX.Y.Z (kind `full`) or the highest major vN (kind `major`). Null if none. */
@@ -201,6 +238,7 @@ function main() {
     return cache.get(key);
   };
 
+  const android = JSON.parse(readFileSync(ANDROID_FILE, 'utf8'));
   let behind = 0;
   // dir -> Set of name@spec to install there
   const npmInstalls = new Map();
@@ -213,11 +251,14 @@ function main() {
     if (buf.includes(0)) continue;
     const text = buf.toString('utf8');
     const stale = stalePins(findPins(text), latestOf);
-    if (stale.length === 0) continue;
+    const androidStale = androidPins(text, android);
+    if (stale.length === 0 && androidStale.length === 0) continue;
     for (const p of stale) console.log(`${rel}:${p.line}: ${p.repo} ${p.version} -> ${p.latest}`);
+    for (const p of androidStale) console.log(`${rel}:${p.line}: Android ${p.key} ${p.version} -> ${p.latest} (android.json)`);
+    behind += androidStale.length;
     behind += stale.length;
     if (fix) {
-      const fixed = applyFixes(text, stale);
+      const fixed = applyFixes(text, [...stale, ...androidStale]);
       writeFileSync(join(root, rel), fixed);
       if (/(^|\/)package\.json$/.test(rel)) addInstalls(dirname(rel), changedNpmSpecs(text, fixed));
     }

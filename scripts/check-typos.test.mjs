@@ -170,3 +170,43 @@ test('isRegularFile: skips directories (e.g. git submodules) and missing paths',
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('ui: the strings and markup are searched, not comments or identifiers', () => {
+  const stop = '止め' + 'る';
+  const list = `ui\t${stop}\t停止\n`;
+  const files = {
+    'src/a.ts': `// ${stop}\nconst a = '${stop}';\n/* ${stop} */\nconst url = "https://x"; // ${stop}\n`,
+    'src/b.rs': `fn x_${stop}() { let s = "${stop}"; }\n/// ${stop}\nlet r = r#"// ${stop}"#;\n`,
+    'src/C.svelte': `<script lang="ts">\n// ${stop}\nconst t = \`${stop}\`;\n</script>\n<!-- ${stop} -->\n<p>${stop}</p>\n<style>/* ${stop} */</style>\n`,
+    'res/values/strings.xml': `<!-- ${stop} -->\n<string name="a">${stop}</string>\n`,
+    'README.md': `${stop}\n`,
+    'src/a.test.ts': `const a = '${stop}';\n`,
+  };
+  const r = search(files, list);
+  assert.deepEqual(
+    r[0].hits.map((h) => `${h.file}:${h.line}`),
+    ['src/a.ts:2', 'src/b.rs:1', 'src/b.rs:3', 'src/C.svelte:3', 'src/C.svelte:6', 'res/values/strings.xml:2'],
+  );
+});
+
+test('word: .xml files are searched too, with their comments', () => {
+  const word = '端' + '末';
+  const r = search({ 'android/src/main/AndroidManifest.xml': `<!-- ${word} -->\n` }, `word\t${word}\tデバイス\n`);
+  assert.equal(r[0].hits.length, 1);
+});
+
+test('stripComments: a // in a string is not a comment; a Rust lifetime is not a string', async () => {
+  const { stripComments } = await import('./check-typos.mjs');
+  assert.equal(stripComments('a("x//y") // c', 'c'), 'a("x//y")     ');
+  assert.equal(stripComments("fn f<'a>(x: &'a u8) {} // c", 'c'), "fn f<'a>(x: &'a u8) {}     ");
+  assert.equal(stripComments('<!-- c -->t', 'markup'), '          t');
+});
+
+test('the shared ui rules find the spoken verbs and leave the compounds', () => {
+  const list = parseList(readFileSync(new URL('./typos.tsv', import.meta.url), 'utf8')).filter((e) => e.kind === 'ui');
+  const found = (s) => search({ 'a.ts': `x = '${s}';\n` }, list.map((e) => `ui\t${e.bad}\t${e.good}`).join('\n')).length > 0;
+  for (const s of ['共有を止める', '名前を入れてください', 'サーバーにつながりません', '許可が要ります', 'ルールに入っています', '動いていません']) {
+    assert.ok(found(s), s);
+  }
+  for (const s of ['受け入れる', '突き止める', '気に入って', '入力してください', '停止']) assert.ok(!found(s), s);
+});

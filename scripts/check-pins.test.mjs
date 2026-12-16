@@ -110,3 +110,42 @@ test('npmInstallCommands: dev dependencies are installed with -D (a plain instal
     'npm install -D "@3pino/ui-kit-web@github:3pino/ui-kit-web#v0.3.11"',
   ]);
 });
+
+test('findPins: a reusable workflow of works', () => {
+  assert.deepEqual(brief(findPins('    uses: 3pino/works/.github/workflows/x.yml@v0.18.0')), ['1 3pino/works v0.18.0 full']);
+});
+
+test('androidPins: the versions that differ from android.json, and --fix rewrites them', async () => {
+  const { androidPins } = await import('./check-pins.mjs');
+  const table = { agp: '9.5.2', gradle: '9.9.2', compileSdk: 37, targetSdk: 37, ndk: '29.0.14206865', java: 21 };
+  const text = [
+    '        classpath("com.android.tools.build:gradle:9.4.0")',
+    'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.2-bin.zip',
+    '    compileSdk = 36',
+    '        targetSdk = 37',
+    '      NDK_VERSION: 28.1.13356709',
+    '          java-version: 17',
+    'JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64',
+    '    compileSdk = 35 // check-pins:ignore',
+  ].join('\n');
+  const found = androidPins(text, table);
+  assert.deepEqual(found.map((p) => `${p.line} ${p.key} ${p.version}`), [
+    '1 agp 9.4.0',
+    '3 compileSdk 36',
+    '5 ndk 28.1.13356709',
+    '6 java 17',
+    '7 java 25',
+  ]);
+  const fixed = applyFixes(text, found);
+  assert.deepEqual(androidPins(fixed, table), []);
+  assert.match(fixed, /java-21-openjdk/);
+});
+
+test('android.json: the defaults of the tauri-build action are its versions', async () => {
+  const { readFileSync } = await import('node:fs');
+  const table = JSON.parse(readFileSync(new URL('../android.json', import.meta.url), 'utf8'));
+  const action = readFileSync(new URL('../.github/actions/tauri-build/action.yml', import.meta.url), 'utf8');
+  const defaultOf = (input) => new RegExp(`\\n  ${input}:\\n(?:    .*\\n)*?    default: '?([\\w.]+)'?`).exec(action)?.[1];
+  assert.equal(defaultOf('ndk-version'), table.ndk);
+  assert.equal(defaultOf('java-version'), String(table.java));
+});

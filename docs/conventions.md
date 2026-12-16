@@ -25,6 +25,7 @@
 - 「口」（入口・受け口・窓口・差し込み口・「同期の口」など）も比喩。何を指すかを、インターフェース・API・関数・受け取る側・エントリーポイントのように、そのまま言う。人口・口座・蛇口など、本当の語は使える。`check-typos` が見つける <!-- check-typos:ignore -->
 - 話し言葉の言い回しをみだりに使わない。「確かめる」ではなく「確認する」、「ほか」ではなく「他」。見つけるのは一覧（`scripts/typos.tsv`）の語だけなので、見つけたら一覧に足す <!-- check-typos:ignore -->
 - 語末の「ー」は、語ごとに統一する。「ー」を付けない: フォルダ・メモリ・コンピュータ・スキャナ・エディタ・プロバイダ・ブラウザ・アダプタ・バッファ・パラメータ・エンコーダ・デコーダ。「ー」を付ける: サーバー・ユーザー・ドライバー・インストーラー・アンインストーラー。見つけるのは、表記が分かれる語すべてではなく、一覧（`scripts/typos.tsv`）の語だけ。新しい語は一覧に足す（「ー」の無い語はその語を、「ー」のある語は `re:語(?!ー)` を登録する） <!-- check-typos:ignore -->
+- 画面に出る文字（コードの文字列、Svelte のマークアップ、Android の `.xml`）は、動作・接続・停止・入力・必要のような、操作の画面の語にそろえる（「動いています」ではなく「動作しています」、「つながりません」ではなく「接続できません」）。`scripts/typos.tsv` の種類 `ui` の語を、`check-typos` がコードの文字列とマークアップだけから見つける（コメント・識別子・文書は見ない）。アプリにしか無い言い換えは、アプリの `scripts/typos.tsv` に `ui` で足す <!-- check-typos:ignore -->
 
 ## アプリの名前
 
@@ -51,7 +52,7 @@
 - `package.json` の `icons` に、タグで固定して書く:
 
   ```json
-  "icons": "npx --yes -p github:3pino/works#v0.17.3 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
+  "icons": "npx --yes -p github:3pino/works#v0.18.0 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
   ```
 
 - アプリのアイコンとファビコン（`public/icon.svg`）は、`make-app-icons` の色のままにする（アプリごとに明るさを変えない）
@@ -81,7 +82,7 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 
 ## 誤字
 
-- 誤字を見つけたら、直すだけでなく、works の `scripts/typos.tsv` に `typo<TAB>誤り<TAB>正しい語` を足す（アプリにしか無い語や表現の決まりは、そのアプリの `scripts/typos.tsv`）。`check-typos` が、CI で同じ誤字を見つける。手元では commit の前に動かす（pre-commit のフックは、まだ共通にしていない）
+- 誤字を見つけたら、直すだけでなく、works の `scripts/typos.tsv` に `typo<TAB>誤り<TAB>正しい語` を足す（アプリにしか無い語や表現の決まりは、そのアプリの `scripts/typos.tsv`）。`check-typos` が、CI で同じ誤字を見つける。commit の前にも、pre-commit のフックで動かす。works の [hooks/pre-commit](../hooks/pre-commit) をリポジトリの `.githooks/pre-commit` に写し、各自が一度だけ `git config core.hooksPath .githooks` を実行する（CONTRIBUTING.md に書く）。フックは `check-typos --staged`（ステージした内容だけを見る）を動かす
 - `check-typos` は git 管理のファイルだけを探す。git 管理していないメモ（`FEEDBACKS.md` など）は見ないので、書いたあと自分で読む
 
 ## 依存の版
@@ -89,6 +90,8 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 - 3pino の共通のリポジトリ（works・app-kit-web・ui-kit-web・viewer-kit-web・design-system・tauri-kit）と、GitHub Actions（`actions/*`）は、**どのアプリ・リポジトリも最新の版**にする。タグで固定して書く（`main` を直に読まない）
 - アプリとサーバーのあいだの固定（pino-works-server が読む disnans・offsave の共有の crate、Disnans の CLI の試験が読む pino-works-server）も、同じく最新の正式版にする。ベータ版のタグは、`check-pins` の「最新」に数えない
 - `npx --yes -p github:3pino/works#<タグ> check-pins` で、遅れている固定を見つける。`--fix` でファイルを書き換える（そのあと、出力された `npm install "<名前>@<指定>"` と `cargo update -p <crate>` でロックファイルを更新する。ただの `npm install` は、git の依存を lock のコミットのままにする）。`package-lock.json` が `package.json` の固定と違う版を持っているとき（ビルドは lock の古い版を使う）も、同じく見つける。共通のリポジトリをリリースしたときと、アプリをリリースする前に実行する
+- Android の版（Android Gradle plugin・Gradle・compileSdk・targetSdk・NDK・Java）は、works の [android.json](../android.json) の表にそろえる。`check-pins` が、`build.gradle.kts`・`gradle-wrapper.properties`・ワークフローの `java-version` などを表と照らし合わせる（`--fix` で書き換える）。minSdk はアプリごとに違うので、[apps.json](../apps.json) の `androidMinSdk` に書き、`check-app` が照らす。Java は、CI も文書も 21
+- `actions/*` 以外のアクション（`gradle/actions/setup-gradle`・`android-actions/setup-android` など）は、`check-pins` が見ない。使うときは、手で最新の版を確認する
 - ライブラリの `peerDependencies` は、使える最小の版を範囲（`>=`）で書く。最新にそろえるのは、`devDependencies` とアプリの依存
 - 置き換えているときは、`npm install "<名前>@<指定>"` で lock を更新し、型・試験・ビルドが通ることを確認してから push する
 

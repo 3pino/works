@@ -3,6 +3,7 @@ description: >
   Last step of an app release (docs/release.md). Builds latest.json from the .sig files of the draft release, attaches it,
   and publishes the draft as the latest release (a beta, X.Y.Z-beta.N: as a pre-release, never the latest).
   Put it after every build job (needs: [...]). No checkout is needed.
+  An app or a server without the Tauri updater (Android only, or a binary) gives latest-json: false.
 inputs:
   app:
     description: App name, as in the file names of the release (e.g. fixplor)
@@ -15,6 +16,14 @@ inputs:
       The bundles the app ships, space separated, from appimage, deb and nsis. Each one must have its .sig in the draft.
       An app without the AppImage (e.g. kakiume, whose input method goes into the system) gives "deb nsis"
     default: appimage deb nsis
+  latest-json:
+    description: Build and attach latest.json (false for an app or a server that has no Tauri updater; bundles is then not used)
+    default: 'true'
+  release-id:
+    description: >
+      The id of the draft release, from the release-create action (optional). Given, the draft is published by its id
+      (a draft cannot always be found by its tag right after it is created)
+    default: ''
   token:
     description: Token that can edit releases
     default: ${{ github.token }}
@@ -22,6 +31,7 @@ runs:
   using: composite
   steps:
     - name: Build latest.json and attach it
+      if: inputs.latest-json == 'true'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
@@ -40,9 +50,18 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
         VERSION: ${{ inputs.version }}
         TAG: ${{ github.ref_name }}
+        RELEASE_ID: ${{ inputs.release-id }}
       run: |
         if [[ $VERSION == *-* ]]; then
           # releases/latest (and its latest.json, which the apps update from) stays on the last release
+          prerelease=true; latest=false
+        else
+          prerelease=false; latest=true
+        fi
+        if [ -n "$RELEASE_ID" ]; then
+          gh api -X PATCH "repos/${{ github.repository }}/releases/$RELEASE_ID" \
+            -F draft=false -F prerelease=$prerelease -f make_latest=$latest > /dev/null
+        elif [ "$prerelease" = true ]; then
           gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false --prerelease --latest=false
         else
           gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false --latest

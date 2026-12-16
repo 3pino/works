@@ -1,0 +1,9 @@
+{
+  "$comment": "The Android build versions every app uses (docs/conventions.md). check-pins compares the apps with them; minSdk is each app's (apps.json androidMinSdk).",
+  "agp": "9.5.2",
+  "gradle": "9.9.2",
+  "compileSdk": 37,
+  "targetSdk": 37,
+  "ndk": "29.0.14206865",
+  "java": 21
+}

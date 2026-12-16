@@ -19,6 +19,7 @@ const app = {
   identifier: 'dev.demo.app',
   platforms: ['android', 'linux', 'windows'],
   androidCertSha256: 'a'.repeat(64),
+  androidMinSdk: 26,
   updaterPubkey: 'cHVia2V5',
 };
 
@@ -43,6 +44,8 @@ test('validate: catches the mistakes', () => {
   assert.deepEqual(validate([app]), []);
   assert.match(validate([{ ...app, hue: 400 }]).join(), /hue/);
   assert.match(validate([{ ...app, platforms: ['linux'] }]).join(), /androidCertSha256/);
+  assert.match(validate([{ ...app, androidMinSdk: undefined }]).join(), /androidMinSdk/);
+  assert.match(validate([{ ...app, androidMinSdk: 19 }]).join(), /androidMinSdk/);
   assert.match(validate([{ ...app, icon: '<path d="M3 5v14" />' }]).join(), /canonicalIcon/);
   assert.match(validate([app, app]).join(), /twice/);
   assert.match(validate([{ ...app, name: 'demo' }]).join(), /official name/);

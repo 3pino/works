@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Finds known typos and wording-rule violations in a git repository (no dependencies).
 //
-//   check-typos
+//   check-typos            every tracked file
+//   check-typos --staged   the staged files, as staged (for a pre-commit hook: works' hooks/pre-commit)
 //
 // The words to look for are in two lists (tab separated: kind<TAB>bad<TAB>good; lines starting with # are comments):
 // the shared one next to this script, and scripts/typos.tsv of the repository (optional, for the app's own words).
@@ -9,6 +10,8 @@
 //   word: searched in code files (WORD_EXTENSIONS), skipping tests and generated code (comments are searched too),
 //         and in user-facing docs (see DOC_FILE).
 //         Design / proposal / development / release notes are for developers, so they are not checked.
+//   ui:   the words of the screens. Searched in code files only (as `word`), but not in their comments: the strings and
+//         the markup, what a user can read. Docs are not searched. For words that are fine in a note for developers.
 // The word may be a regular expression: write `re:` first (e.g. `re:サーバ(?!ー)` finds サーバ but not サーバー).
 // A line containing `check-typos:ignore` is skipped (e.g. an exact quote of a message from another product;
 // in markdown, add it as an HTML comment: <!-- check-typos:ignore -->).
@@ -19,9 +22,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const LIST_PATH = 'scripts/typos.tsv';
-export const WORD_EXTENSIONS = ['.svelte', '.ts', '.kt', '.rs'];
+export const WORD_EXTENSIONS = ['.svelte', '.ts', '.kt', '.rs', '.xml'];
+export const KINDS = ['typo', 'word', 'ui'];
 /** test directories / files and generated code (gen/) */
-const SKIPPED_FOR_WORDS = /(^|\/)(tests?|__tests__|gen)\/|\.(test|spec)\.[^/]+$/;
+const SKIPPED_FOR_WORDS = /(^|\/)(tests?|__tests__|gen)\/|\.(test|spec)\.[^/]+$|(^|\/)tests?(_\w+)?\.rs$/;
 const IGNORE_MARKER = 'check-typos:ignore';
 /** `re:<pattern>` in the word column is a regular expression (e.g. `re:サーバ(?!ー)` finds サーバ but not サーバー). */
 const REGEX_PREFIX = 're:';
@@ -34,7 +38,7 @@ export function parseList(text) {
   text.split('\n').forEach((line, i) => {
     if (line.trim() === '' || line.startsWith('#')) return;
     const [kind, bad, good = ''] = line.split('\t');
-    if (kind !== 'typo' && kind !== 'word') throw new Error(`${LIST_PATH}:${i + 1}: unknown kind: ${kind}`);
+    if (!KINDS.includes(kind)) throw new Error(`${LIST_PATH}:${i + 1}: unknown kind: ${kind}`);
     if (!bad) throw new Error(`${LIST_PATH}:${i + 1}: missing the word to look for`);
     if (bad.startsWith(REGEX_PREFIX)) {
       try {
@@ -76,6 +80,106 @@ export function isRegularFile(path) {
   }
 }
 
+const blank = (s) => s.replace(/[^\n]/g, ' ');
+
+/**
+ * Code with its comments replaced by spaces (line breaks kept, so line numbers stay). Strings are kept, so a `//` in a
+ * string (a URL) is not a comment. `lang`: 'c' (TypeScript, JavaScript, Kotlin, Rust: // and /* *\/; Rust and Kotlin
+ * char literals and Rust lifetimes are told apart), 'css' (/* *\/ only) or 'markup' (<!-- --> only).
+ */
+export function stripComments(text, lang, onlyStrings = false) {
+  if (lang === 'markup') return text.replace(/<!--[\s\S]*?(-->|$)/g, blank);
+  let out = '';
+  const code = onlyStrings ? blank : (s) => s;
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const c = text[i];
+    const next = text[i + 1];
+    if (c === '/' && next === '*') {
+      const end = text.indexOf('*/', i + 2);
+      const stop = end === -1 ? n : end + 2;
+      out += blank(text.slice(i, stop));
+      i = stop;
+    } else if (lang === 'c' && c === '/' && next === '/') {
+      let stop = text.indexOf('\n', i);
+      if (stop === -1) stop = n;
+      out += blank(text.slice(i, stop));
+      i = stop;
+    } else if (lang === 'c' && c === 'r' && /^r#*"/.test(text.slice(i, i + 20)) && !/[\w]/.test(text[i - 1] ?? '')) {
+      // Rust raw string r"..." / r#"..."#
+      const hashes = /^r(#*)"/.exec(text.slice(i))[1];
+      const close = `"${hashes}`;
+      const end = text.indexOf(close, i + 2 + hashes.length);
+      const stop = end === -1 ? n : end + close.length;
+      out += text.slice(i, stop);
+      i = stop;
+    } else if (lang === 'c' && c === '"' && text.startsWith('"""', i)) {
+      // Kotlin raw string
+      const end = text.indexOf('"""', i + 3);
+      const stop = end === -1 ? n : end + 3;
+      out += text.slice(i, stop);
+      i = stop;
+    } else if (c === '"' || c === '`' || (c === "'" && lang === 'css')) {
+      const stop = endOfString(text, i, c);
+      out += text.slice(i, stop);
+      i = stop;
+    } else if (c === "'") {
+      // A char literal ('a', '\n') in Rust / Kotlin, a string in TypeScript; a Rust lifetime ('a) has no closing quote
+      const m = /^'(\\.[^'\n]*|[^'\\\n])'/.exec(text.slice(i, i + 12));
+      const stop = m ? i + m[0].length : endOfString(text, i, c);
+      out += text.slice(i, stop);
+      i = stop;
+    } else {
+      out += code(c);
+      i++;
+    }
+  }
+  return out;
+}
+
+/** The end (exclusive) of a string that starts at `start` with `quote`. A line ends a '' or "" string that is not closed. */
+function endOfString(text, start, quote) {
+  let i = start + 1;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '\\') i += 2;
+    else if (c === quote) return i + 1;
+    else if (c === '\n' && quote !== '`') return i;
+    else i++;
+  }
+  return text.length;
+}
+
+/**
+ * Only the string literals of code (everything else, comments and identifiers included, replaced by spaces; line breaks
+ * kept). Template literals are kept whole.
+ */
+export function stringsOnly(text) {
+  const kept = stripComments(text, 'c', true);
+  return kept;
+}
+
+/**
+ * The text of a file that a `ui` entry searches (what a user can read; the rest replaced by spaces, line breaks kept):
+ * the string literals of code; the markup of a .svelte file (without its comments) and the strings of its script;
+ * an .xml file without its comments.
+ */
+export function uiText(path, text) {
+  if (path.endsWith('.svelte')) {
+    let out = '';
+    let last = 0;
+    for (const m of text.matchAll(/(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2>)/g)) {
+      out += stripComments(text.slice(last, m.index), 'markup');
+      out += blank(m[1]) + (m[2] === 'style' ? blank(m[3]) : stringsOnly(m[3])) + blank(m[4]);
+      last = m.index + m[0].length;
+    }
+    return out + stripComments(text.slice(last), 'markup');
+  }
+  if (path.endsWith('.xml')) return stripComments(text, 'markup');
+  return stringsOnly(text);
+}
+
 /**
  * Searches `files` (relative paths). readFile(rel) returns the text, or null for a binary file.
  * Returns [{ entry, hits: [{ file, line, text }] }] for entries that were found.
@@ -94,12 +198,17 @@ export function findTypos({ files, readFile, list }) {
     const text = readFile(file);
     if (text === null) continue;
     const lines = text.split('\n');
+    const isCode = isWordFile(file);
+    const isDoc = isUserDoc(file);
+    let uiLines = null;
     for (const entry of list) {
-      const isCode = isWordFile(file);
-      if (entry.kind === 'word' && !isCode && !isUserDoc(file)) continue;
-      lines.forEach((line, i) => {
-        if (!matchers.get(entry)(line) || line.includes(IGNORE_MARKER)) return;
-        found.get(entry).push({ file, line: i + 1, text: line.trim().slice(0, 200) });
+      if (entry.kind === 'word' && !isCode && !isDoc) continue;
+      if (entry.kind === 'ui' && !isCode) continue;
+      if (entry.kind === 'ui' && uiLines === null) uiLines = uiText(file, text).split('\n');
+      const searched = entry.kind === 'ui' ? uiLines : lines;
+      searched.forEach((line, i) => {
+        if (!matchers.get(entry)(line) || lines[i].includes(IGNORE_MARKER)) return;
+        found.get(entry).push({ file, line: i + 1, text: lines[i].trim().slice(0, 200) });
       });
     }
   }
@@ -129,11 +238,23 @@ function main() {
     console.error(e.message);
     process.exit(2);
   }
-  const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
-    .split('\0')
-    .filter((rel) => rel && isRegularFile(join(root, rel)));
+  const staged = process.argv.includes('--staged');
+  const files = staged
+    ? execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], { cwd: root, encoding: 'utf8' })
+        .split('\0')
+        .filter(Boolean)
+    : execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+        .split('\0')
+        .filter((rel) => rel && isRegularFile(join(root, rel)));
   const readFile = (rel) => {
-    const buf = readFileSync(join(root, rel));
+    let buf;
+    try {
+      buf = staged
+        ? execFileSync('git', ['show', `:${rel}`], { cwd: root, maxBuffer: 256 * 1024 * 1024 })
+        : readFileSync(join(root, rel));
+    } catch {
+      return null; // a submodule, or a path that is not a file
+    }
     return buf.includes(0) ? null : buf.toString('utf8');
   };
   const results = findTypos({ files, readFile, list });

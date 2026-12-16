@@ -14,6 +14,7 @@
         "windows"
       ],
       "androidCertSha256": "2b0856cd4386f55663dc70990758ed3e7ad82a8e59c2a1ef8b0e48983ce6ca96",
+      "androidMinSdk": 26,
       "updaterPubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEVCNEE0MEQwMjUwNzJFQ0EKUldUS0xnY2wwRUJLNjh0c0JXZ2pHUWdDNWhSWGFOMmhxSXZvK2FlcGVyakFVMyt6L1g5bDY5am0K"
     },
     {
@@ -30,6 +31,7 @@
         "windows"
       ],
       "androidCertSha256": "15771734dbc0a19dd55ea5d09e16593041533a4bf7c320bfc821eeb7d68fc540",
+      "androidMinSdk": 24,
       "updaterPubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM0Q0ZENDdBREMwM0E4NzUKUldSMXFBUGNldFRQeEE3THkzejBUQzZoTm0ySnBwNU5vWkRKenlpeUVKMGRiUkx4c0ZPWnZsNHMK"
     },
     {
@@ -46,6 +48,7 @@
         "windows"
       ],
       "androidCertSha256": "845172415d08d48f687383ff630f9fda4663090201574b378b1f66e9efbf9af6",
+      "androidMinSdk": 24,
       "updaterPubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZCMjI1MkMxNUZENDQ5NzcKUldSM1NkUmZ3VklpYS81MFBHL3JFZGVRZStlYVJHMVFLS2dMNVpSNFIxTHdRTWpTSEhRd3FrbTMK"
     },
     {
@@ -76,6 +79,7 @@
         "windows"
       ],
       "androidCertSha256": "c8320a2ab0a5f898665a9ee64f3b285338293af4bc60c641b5392c31bb1ade0a",
+      "androidMinSdk": 26,
       "updaterPubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEEyQTY4NDc0NDdFOEZFNEMKUldSTS91aEhkSVNtb3YxdHlUU3lYb3NJYjI4RWJVZ1BpbnNsOHBkMjg2Y2tjSG1STzk2RlhFelcK"
     },
     {
@@ -90,7 +94,8 @@
       "platforms": [
         "android"
       ],
-      "androidCertSha256": "702ec5db7b391964865458e3456b9b87348e3c33a499aafd2ac21a1680085d37"
+      "androidCertSha256": "702ec5db7b391964865458e3456b9b87348e3c33a499aafd2ac21a1680085d37",
+      "androidMinSdk": 26
     }
   ]
 }

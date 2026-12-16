@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The register of the 3pino Works apps (apps.json at the root of this package), and its checks.
 //
-//   check-app <id>                     in an app's repository: icon.svg, --hue, identifier, updater key
+//   check-app <id>                     in an app's repository: icon.svg, --hue, identifier, updater key, minSdk, platforms
 //   check-app --brand-icons <file>     in ui-kit-web: the `<id>-logo` line art of every app
 //
 // Other code reads apps.json from this package, pinned by tag (github:3pino/works#<tag>).
@@ -60,6 +60,9 @@ export function validate(apps) {
     if (android !== /^[0-9a-f]{64}$/.test(a.androidCertSha256 ?? '')) {
       errors.push(`${at}: androidCertSha256 (64 lower-case hex) goes with the android platform, and only with it`);
     }
+    if (android !== (Number.isInteger(a.androidMinSdk) && a.androidMinSdk >= 21)) {
+      errors.push(`${at}: androidMinSdk (the lowest API level the app needs, 21 or more) goes with the android platform, and only with it`);
+    }
     if (a.updaterPubkey !== undefined && !/^[A-Za-z0-9+/]+=*$/.test(a.updaterPubkey)) errors.push(`${at}: updaterPubkey must be base64`);
   }
   return errors;
@@ -111,10 +114,18 @@ export function checkApp(app, root = '.') {
       const pubkey = tauri.plugins?.updater?.pubkey;
       if (pubkey !== app.updaterPubkey) errors.push(`${conf}: the updater pubkey differs from apps.json updaterPubkey`);
     }
+    const gradle = join(front.dir, 'src-tauri/gen/android/app/build.gradle.kts');
+    if (app.androidMinSdk && existsSync(join(root, gradle))) {
+      const minSdk = Number(read(gradle).match(/\bminSdk\s*=\s*(\d+)/)?.[1]);
+      if (minSdk !== app.androidMinSdk) errors.push(`${gradle}: minSdk is ${minSdk}, apps.json androidMinSdk says ${app.androidMinSdk}`);
+    }
   }
 
   const workflows = files.filter((f) => /^\.github\/workflows\/.*\.ya?ml$/.test(f)).map(read).join('\n');
-  const builds = { android: workflows.includes('android-apk'), windows: workflows.includes('windows-latest') };
+  const builds = {
+    android: /android-apk|job:\s*android-release/.test(workflows),
+    windows: workflows.includes('windows-latest'),
+  };
   for (const [platform, built] of Object.entries(builds)) {
     if (built !== app.platforms.includes(platform)) {
       errors.push(`.github/workflows: ${built ? 'builds' : 'does not build'} ${platform}, apps.json platforms says ${app.platforms.join(', ')}`);

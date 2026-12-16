@@ -39,8 +39,8 @@
 | アクション | 役目 |
 | --- | --- |
 | [release-create](.github/actions/release-create/action.yml) | 版の照合と、下書きのリリース |
-| [android-apk](.github/actions/android-apk/action.yml) | 署名つきの APK を作って、下書きへ載せる |
-| [release-publish](.github/actions/release-publish/action.yml) | `latest.json` を作って、下書きを公開する |
+| [tauri-build](.github/actions/tauri-build/action.yml) | Tauri のアプリを作る（デスクトップ・Android、リリース・CI の確認） |
+| [release-publish](.github/actions/release-publish/action.yml) | `latest.json` を作って（作らないこともできる）、下書きを公開する |
 
 ## 文書
 
@@ -57,9 +57,9 @@
 | [scripts/release-latest-json.sh](scripts/release-latest-json.sh) | リリースの `.sig` から Tauri の `latest.json` を作る |
 | [scripts/make-app-icons.mjs](scripts/make-app-icons.mjs) | 線画の `icon.svg` と `--hue` から、アプリアイコン一式とファビコンを作る（`inkscape` が要る） |
 | [scripts/check-docs.mjs](scripts/check-docs.mjs) | Markdown の相対リンクとアンカーを検査する |
-| [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す |
+| [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字・言い回し・画面の言葉）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す（`--staged` でステージした内容だけ。[hooks/pre-commit](hooks/pre-commit) が使う） |
 | [scripts/check-app.mjs](scripts/check-app.mjs) | アプリのリポジトリを [apps.json](apps.json) と照らし合わせる（`check-app <id>`: `icon.svg`・`--hue`・識別子・更新の鍵・作る OS）。ui-kit-web では `check-app --brand-icons src/brandIcons.ts` |
-| [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino のリポジトリと `actions/*` の固定が最新の版か、`package-lock.json` がその版を持っているかを確認する（`--fix` で書き換える） |
+| [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino のリポジトリと `actions/*` の固定が最新の版か、`package-lock.json` がその版を持っているか、Android の版が [android.json](android.json) と同じかを確認する（`--fix` で書き換える） |
 | [scripts/retry-transient.sh](scripts/retry-transient.sh) | 一時的な失敗（429）を待ってやり直す |
 
 

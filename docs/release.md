@@ -9,7 +9,7 @@
 タグ `vX.Y.Z` を push すると、`release.yml` が次を行う。公開は**最後の 1 回だけ**。
 
 1. **版の照合と、下書きのリリース**（アクション `release-create`）: タグと、`scripts/version-files.txt` に並べた各ファイルの版がそろっているか。違えば止める。そろっていれば、下書きのリリースを作る（作成時のレスポンスから ID を受け取る。下書きはタグで検索できないことがあるため）
-2. **ビルド**（Linux・Windows・Android など。並列）: 署名つきで作り、下書きへ載せる。Android があるアプリは、アクション `android-apk`
+2. **ビルド**（Linux・Windows・Android など。並列）: 署名つきで作り、下書きへ載せる（アクション `tauri-build`）
 3. **公開**（アクション `release-publish`）: アプリが出す形式（`bundles`）の `.sig` から `latest.json` を作って添付し、下書きを外して「最新（latest）」にする
 
 `latest.json` の無いリリースを、利用者が見ることはない。手で動かした（タグではない）ときは、版の照合とビルドだけをして、リリースは作らない。
@@ -28,7 +28,7 @@ lock app/src-tauri
 ```
 
 ```sh
-npx --yes -p github:3pino/works#v0.17.3 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
+npx --yes -p github:3pino/works#v0.18.0 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
 git commit -am "v0.3.0" && git push
 git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここから release.yml が動く
 ```
@@ -52,8 +52,23 @@ git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここ�
 | アクション | 役目 | 主な入力 |
 | --- | --- | --- |
 | `release-create` | 版の照合と、下書きのリリース。`checkout` のあとに置く | `app`、`body`（任意）。出力 `version`・`release-id` |
-| `android-apk` | 署名つきの APK を作り、タグのときは下書きへ載せる。Gradle の依存はキャッシュする（Maven Central の 429 は、同じ runner では待っても続くことがあるため。キーの頭 `gradle-<OS>-` はアプリの `ci.yml` の Gradle のキャッシュと同じにする。`main` の CI が保存したものを、タグの実行が使う）。`checkout`・Node・Java 21・Rust（`aarch64-linux-android`）・`npm ci` のあとに置く | `app`、`version`、`keystore-base64`・`keystore-password`（Secrets）、`key-alias`、`project-path`、`sdk-packages`、`upload-artifact` |
-| `release-publish` | `latest.json` を作って添付し、下書きを外して公開する（ベータ版はプレリリースとして）。`needs` に全ビルドを入れる。`checkout` は要らない | `app`、`version` |
+| `tauri-build` | Tauri のアプリを作る。Node・Rust（Android は Java も）の用意、`npm ci`、ビルドまでを 1 つで行う。`checkout` と、アプリ独自の準備（ネイティブのライブラリの取得など）のあとに置く。`job` で何を作るか選ぶ（下の表）。CI の確認のビルドにも使う | `job`、`app`、`version`、`release-id`、`project-path`、`linux-packages`、署名の鍵（Secrets）。ほかは下 |
+| `release-publish` | `latest.json` を作って添付し、下書きを外して公開する（ベータ版はプレリリースとして）。`needs` に全ビルドを入れる。`checkout` は要らない | `app`、`version`、`latest-json`（`false` で作らない）、`release-id`（下書きを ID で公開する） |
+
+`tauri-build` の `job`:
+
+| `job` | 作るもの | 使う場所 |
+| --- | --- | --- |
+| `desktop-release` | 署名つきの配布物（`tauri-action`）。タグのときは `release-id` の下書きへ載せる。`latest.json` は書かない。手で動かしたときは作るだけ（`upload-artifact: true` で成果物として 14 日残す） | `release.yml`（Linux・Windows） |
+| `desktop-check` | `tauri build --no-bundle`（鍵は要らない） | `ci.yml` |
+| `android-release` | 署名つきの APK（aarch64）。タグのときは下書きへ載せる | `release.yml` |
+| `android-debug` | デバッグの APK と、Kotlin の単体テスト（`gradle-tests`） | `ci.yml` |
+
+ほかの入力: `rust-workspaces`・`cache-key`（Rust のキャッシュ。タグのときは保存しない。ほかのタグから読めないため）、`rust-components`（`clippy` など）、`updater-artifacts`（タグのときだけ `createUpdaterArtifacts` を `true` にする。鍵の無いビルドを通すため）、`sdk-packages`、`android-target`、`ndk-version`・`java-version`（既定は [android.json](../android.json) と同じ）。
+
+Android の Gradle の依存はキャッシュする（Maven Central の 429 は、同じ runner では待っても続くことがあるため）。キーはジョブによらず同じなので、`main` の CI（`android-debug`）が保存したものを、タグの実行が使う。
+
+再利用ワークフロー（`workflow_call`）にしなかったのは、呼ばれた側から自分の版（タグ）が分からず、works のアクションを同じ版で呼べないため（`github.job_workflow_sha` が空になることを確かめた）。アプリごとの違い（Disnans のコマンドラインの確認、Pinohub のネイティブのライブラリの取得など）は、`tauri-build` の前後のステップとしてアプリの `release.yml` に書く。
 
 ```yaml
 jobs:
@@ -65,17 +80,36 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: create
-        uses: 3pino/works/.github/actions/release-create@v0.17.3
+        uses: 3pino/works/.github/actions/release-create@v0.18.0
         with:
           app: fixplor
+
+  desktop:
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: 3pino/works/.github/actions/tauri-build@v0.18.0
+        with:
+          job: desktop-release
+          app: fixplor
+          version: ${{ needs.create-release.outputs.version }}
+          release-id: ${{ needs.create-release.outputs.release_id }}
+          tauri-signing-private-key: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          tauri-signing-private-key-password: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
   android:
     needs: create-release
     runs-on: ubuntu-26.04
     steps:
-      # checkout, setup-node, setup-java, rust-toolchain, npm ci ...
-      - uses: 3pino/works/.github/actions/android-apk@v0.17.3
+      - uses: actions/checkout@v7
+      - uses: 3pino/works/.github/actions/tauri-build@v0.18.0
         with:
+          job: android-release
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
           keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -87,15 +121,13 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
     steps:
-      - uses: 3pino/works/.github/actions/release-publish@v0.17.3
+      - uses: 3pino/works/.github/actions/release-publish@v0.18.0
         with:
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
 ```
 
-デスクトップのビルド（`tauri-apps/tauri-action`）は、アプリごとに設定（作業場所・依存ライブラリ・キャッシュ）が違うので、アプリの `release.yml` に書く。`releaseId` には `release-create` の出力を渡す。
-
-`tauri-action` を使わず、自分でビルドして載せてもよい（Kakiume: IME 本体の C++・Rust と、ツールの Tauri を合わせて 1 つの `.deb`・インストーラーにする）。そのときも、配布物と `.sig` を下の「名前」で下書きへ載せれば（`gh release upload <タグ> <ファイル>`）、`release-publish` がそのまま使える。
+`tauri-build` を使わず、自分でビルドして載せてもよい（Kakiume: IME 本体の C++・Rust と、ツールの Tauri を合わせて 1 つの `.deb`・インストーラーにする）。そのときも、配布物と `.sig` を下の「名前」で下書きへ載せれば（`gh release upload <タグ> <ファイル>`）、`release-publish` がそのまま使える。
 
 ### 出す形式が違うアプリ
 
@@ -108,11 +140,21 @@ jobs:
 | `nsis` | `windows-x86_64`・`windows-x86_64-nsis` |
 
 ```yaml
-      - uses: 3pino/works/.github/actions/release-publish@v0.17.3
+      - uses: 3pino/works/.github/actions/release-publish@v0.18.0
         with:
           app: kakiume
           version: ${{ needs.create-release.outputs.version }}
           bundles: deb nsis   # IME はシステムへ入れるので、AppImage は出さない
+```
+
+デスクトップの配布物が無いアプリ（Widfull は Android だけ）と、Tauri ではないもの（pino-works-server）は、`latest-json: false` にする。`release-create` を使わずに下書きを作ったときは、その ID を `release-id` に渡す（下書きはタグで検索できないことがあるため）。
+
+```yaml
+      - uses: 3pino/works/.github/actions/release-publish@v0.18.0
+        with:
+          app: widfull
+          version: ${{ needs.create-release.outputs.version }}
+          latest-json: false
 ```
 
 ## 決まり
@@ -123,7 +165,7 @@ jobs:
 - **鍵をなくす・変えると、配った利用者へ更新を届けられない**。控えをリポジトリの外の安全な場所に持つ
 - **各ビルドのジョブは `latest.json` を書かない**（`uploadUpdaterJson: false`）。`release-publish` で 1 回だけ作る
 - **「最新」はアプリのリリースだけ**。プラグインなど別のリリースは `--latest=false` で作る。`releases/latest/download/latest.json` が見つからなくなるため
-- **Android**: 署名つきの APK を載せる。同じ鍵でないとアップデートとして入らない。鍵は Secrets（`ANDROID_KEYSTORE_BASE64`・`ANDROID_KEYSTORE_PASSWORD`、別名を変えるなら `ANDROID_KEY_ALIAS`）。アプリの `gen/android/app/build.gradle.kts` は、`<APP>_KEYSTORE`・`<APP>_KEYSTORE_PASSWORD`・`<APP>_KEY_ALIAS`（`APP` は大文字のアプリ名）の環境変数から署名の設定を読む。`android-apk` が、この環境変数を設定する
+- **Android**: 署名つきの APK を載せる。同じ鍵でないとアップデートとして入らない。鍵は Secrets（`ANDROID_KEYSTORE_BASE64`・`ANDROID_KEYSTORE_PASSWORD`、別名を変えるなら `ANDROID_KEY_ALIAS`）。アプリの `gen/android/app/build.gradle.kts` は、`<APP>_KEYSTORE`・`<APP>_KEYSTORE_PASSWORD`・`<APP>_KEY_ALIAS`（`APP` は大文字のアプリ名）の環境変数から署名の設定を読む。`tauri-build`（`android-release`）が、この環境変数を設定する
 - **Windows のコード署名はしていない**（SmartScreen の警告が出る）。更新の署名とは別
 - **Ubuntu の版**: GitHub Actions の Ubuntu は、アプリのビルド・CI とも `ubuntu-26.04`（2027 年度末まで）。`ubuntu-latest` は使わない（版がずれる）。Linux の配布物は Ubuntu 26.04 以降向けになる（ビルドした環境の glibc より古い環境では動かない）。サーバー（pino-works-server）だけは例外で、`ubuntu-22.04`
 - **GitHub Actions の版**: `checkout`・`setup-node`・`setup-java` などは、最新の版にそろえる（アプリごとにずらさない）。[conventions.md](conventions.md) の `check-pins` で確かめる。リリースする前にも実行する
@@ -133,7 +175,7 @@ jobs:
 - [`scripts/release-version.mjs`](../scripts/release-version.mjs)（`release-version bump <X.Y.Z>`・`release-version check [<vX.Y.Z>]`）: 上の「版を上げる」
 - [`scripts/release-create-draft.sh`](../scripts/release-create-draft.sh) `<TAG> <NAME> <REPO> [BODY]`: 下書きを作って、ID を出す
 - [`scripts/release-latest-json.sh`](../scripts/release-latest-json.sh) `<TAG> <VERSION> <REPO> <APP> [BUNDLES]`: 下書きの `.sig` から `latest.json` を作る（`BUNDLES` は「出す形式が違うアプリ」の `bundles`）
-- [`scripts/retry-transient.sh`](../scripts/retry-transient.sh) `<command> [args...]`: Maven の 429 など一時的な失敗のときだけ、待ってやり直す（既定は 5 回・合計約 10 分）（`android-apk` が使う）
+- [`scripts/retry-transient.sh`](../scripts/retry-transient.sh) `<command> [args...]`: Maven の 429 など一時的な失敗のときだけ、待ってやり直す（既定は 5 回・合計約 10 分）（`tauri-build` が使う）
 
 ## 出したあとの確認
 
