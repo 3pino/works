@@ -60,12 +60,13 @@ word	re:(入り?口|受け口|差し込み口|差込口|出入り?口|入力口|
 word	re:(?<![人戸河火坑銀洗傷虫蛇噴吹開話])口(?=[をがはにへからのでもだけとや。、」）)])	直接の語（インターフェース・API・関数・受け取る側・エントリーポイントなど）
 # The words of the screens (ui: strings and markup only, not comments). One word for each thing in every app;
 # a spoken verb is fine in a note for developers. From pinohub's check-wording.
-# The verbs are found only after a particle or at the start (so 受け入れる・突き止める・気に入って are not found).
+# The verbs are found only at the start or after a particle, a quote or the kana ま and 上 (そのまま入れる・以上入れて),
+# so 受け入れる・突き止める・気に入って are not found.
 ui	re:動いて|動け(?!る)	動作（「動作中」「動作しています」「動作できません」）
 ui	re:つながって|つながり|つなぎ方|つなぐ|つながら|つながれ	接続（「接続済み」「接続できます」「接続できません」）
-ui	re:(?<=^|[をにへがは、。「（\s'"`>{])止(まって|めて|める)	停止（「停止中」「停止しています」「停止」）
-ui	re:(?<=^|[をにへがは、。「（\s'"`>{])入れ(て|る)	入力・インストール・追加・指定（「名前を入力してください」）
-ui	re:(?<!気に|手に)(?<=^|[をにへがは、。「（\s'"`>{])入(って|る)	含まれて・インストールされて（「ルールに含まれています」）
+ui	re:(?<=^|[をにへがはでもと、。「（\s'"`>{ま上])止(まって|めて|める)	停止（「停止中」「停止しています」「停止」）
+ui	re:(?<=^|[をにへがはでもと、。「（\s'"`>{ま上])入れ(て|る)	入力・インストール・追加・指定（「名前を入力してください」）
+ui	re:(?<!気に|手に)(?<=^|[をにへがはでもと、。「（\s'"`>{ま上])入(って|る)	含まれて・インストールされて（「ルールに含まれています」）
 ui	re:要り|要る	必要（「必要です」「必要ありません」）
 ui	起動時に開始	自動起動
 ui	オートメーション	自動化
