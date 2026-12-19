@@ -8,7 +8,7 @@
 | パッケージ | 役目 | 中身 |
 | --- | --- | --- |
 | [`@3pino/design-system`](https://github.com/3pino/design-system) | **見た目**（CSS） | トークン（色・余白・角丸）・リセット・`.btn` `.menu` `.modal` などのクラス |
-| [`@3pino/ui-kit-web`](https://github.com/3pino/ui-kit-web) | **小さな部品**（Svelte） | `Button` `Modal` `Menu` `Toggle` など。アイコンの登録簿。並べ替え・ジェスチャー・振動 |
+| [`@3pino/ui-kit-web`](https://github.com/3pino/ui-kit-web) | **小さな部品**（Svelte） | `Button` `Modal` `Menu` `Toggle` など。アイコンの登録簿。並べ替え・ジェスチャー・振動・スライド遷移 |
 | [`@3pino/app-kit-web`](https://github.com/3pino/app-kit-web) | **アプリの土台**（TS＋Svelte） | プラットフォーム判定・ストレージ・Tauri 呼び出し・トースト・確認・戻る操作・更新・設定画面 |
 | [`@3pino/viewer-kit-web`](https://github.com/3pino/viewer-kit-web) | **拡大表示**（Svelte） | 写真・PDF・ライブ映像の全画面（前後移動・スワイプ・ピンチ） |
 
@@ -61,7 +61,7 @@ graph LR
 ## どこに置くか
 
 1. **色・余白・クラスの見た目** → `design-system`（`ui-kit-web` の `<style>` には書かない。`src/noStyle.test.ts` が確認する）
-2. **アプリの言葉も画面の状態も持たない、小さな部品** → `ui-kit-web`
+2. **アプリの言葉も画面の状態も持たない、小さな部品** → `ui-kit-web`（設定の行 `SettingRow` と、スライド遷移 `watchTabSlide`・`watchSubSlide`・`watchDirSlide` もここ）
 3. **画面に依らない処理、アプリ全体の状態（トースト・戻る操作など）** → `app-kit-web`
 4. **写真・PDF の全画面表示** → `viewer-kit-web`
 5. **特定のアプリの言葉・仕組み** → どれにも入れず、アプリ側
