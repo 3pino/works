@@ -18,3 +18,4 @@ jobs:
       # The rules for every repository (docs/conventions.md), with this commit's tools
       - run: node scripts/check-docs.mjs
       - run: node scripts/check-typos.mjs
+      - run: node scripts/check-pins.mjs

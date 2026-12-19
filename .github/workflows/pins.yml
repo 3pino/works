@@ -1,0 +1,44 @@
+name: Pins
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+jobs:
+  pins:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check pins across 3pino Works repositories
+        run: |
+          repos=(
+            works
+            design-system
+            ui-kit-web
+            app-kit-web
+            viewer-kit-web
+            tauri-kit
+            pino-works-server
+            pinohub
+            disnans
+            fixplor
+            kakiume
+            offsave
+            widfull
+          )
+          failed=0
+          for repo in "${repos[@]}"; do
+            echo "=== 3pino/$repo ==="
+            if [ "$repo" = "works" ]; then
+              dir="$GITHUB_WORKSPACE"
+            else
+              dir="$RUNNER_TEMP/repos/$repo"
+              git clone --depth 1 "https://github.com/3pino/$repo.git" "$dir"
+            fi
+            if ! (cd "$dir" && node "$GITHUB_WORKSPACE/scripts/check-pins.mjs"); then
+              failed=1
+            fi
+          done
+          exit "$failed"

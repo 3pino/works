@@ -44,6 +44,13 @@
   - Chat・Call・Clip・Apps・Rules・Lockscreen など: そのアプリにしか無い画面は、中身を 1 語で言う
 - 新しい画面の語は、まずこの一覧から選び、無ければ足す
 
+## 設定の行と画面の遷移
+
+- 設定の行（`SettingRow`）は、左からアイコン（あるときだけ。無ければ置かない）・文字列（名前と説明）・右側の操作の順に並べる。押して小項目などへ移る行（`onclick`）は、右端に Lucide の `chevron-right` を出す（`SettingRow` が自動で付ける）
+- 画面の切り替えには `@3pino/ui-kit-web` のスライド遷移（`watchTabSlide`・`watchSubSlide`）を使う:
+  - ナビバーの切り替えは、下の横並び（モバイル）では横、左の縦並び（`.nav-bar-side`）では縦にスライドする
+  - 設定の小項目や詳細画面への移動・戻りは横にスライドする。上端の見出し（`PanelBar`）はスライドさせず、中身だけを動かす
+
 ## アプリアイコン
 
 - 元は、`icon.svg`（24×24 の線画）。リポジトリのどこでも、上のディレクトリにあればよい
@@ -52,7 +59,7 @@
 - `package.json` の `icons` に、タグで固定して書く:
 
   ```json
-  "icons": "npx --yes -p github:3pino/works#v0.18.0 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
+  "icons": "npx --yes -p github:3pino/works#v0.19.0 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
   ```
 
 - アプリのアイコンとファビコン（`public/icon.svg`）は、`make-app-icons` の色のままにする（アプリごとに明るさを変えない）
@@ -62,7 +69,7 @@
 
 - Ubuntu は `ubuntu-26.04`（2027 年度末まで）。`ubuntu-latest` は使わない。サーバー（pino-works-server）だけ `ubuntu-22.04`（[release.md](release.md) の「決まり」）
 - Windows は `windows-latest`。Linux と違い、配布物が動く OS の版は、ビルドした環境の版で変わらない（glibc のような縛りが無い）。版の入れ替わりで壊れたときに固定する
-- どのリポジトリも、CI で `check-docs`・`check-typos` を動かす。版を持つリポジトリ（アプリ・サーバー）は、タグを付けない `release-version check` も（一覧のファイルどうしの版のずれを、リリースの前に見つける）
+- どのリポジトリも、CI で `check-docs`・`check-typos`・`check-pins` を動かす。works の定期ワークフロー（`pins.yml`）でも全リポジトリの固定を確認する。版を持つリポジトリ（アプリ・サーバー）は、タグを付けない `release-version check` も（一覧のファイルどうしの版のずれを、リリースの前に見つける）
 - アプリのリポジトリは、CI で `check-app <id>` も動かす（[apps.json](../apps.json) の色味・ロゴ・識別子・更新の鍵・作る OS と、リポジトリが一致するか）。アプリを足すとき、色味やロゴを変えるときは、先に apps.json を変えて works をリリースする
 
 ## ツールの呼び方

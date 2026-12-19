@@ -1,7 +1,7 @@
 // node --test scripts/check-pins.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyFixes, changedNpmSpecs, findPins, latestVersion, npmInstallCommands, stalePins, staleLocks } from './check-pins.mjs';
+import { applyFixes, changedNpmSpecs, findPins, latestVersion, npmInstallCommands, selfTarget, stalePins, staleLocks } from './check-pins.mjs';
 
 const brief = (pins) => pins.map((p) => `${p.line} ${p.repo} ${p.version} ${p.kind}`);
 
@@ -148,4 +148,17 @@ test('android.json: the defaults of the tauri-build action are its versions', as
   const defaultOf = (input) => new RegExp(`\\n  ${input}:\\n(?:    .*\\n)*?    default: '?([\\w.]+)'?`).exec(action)?.[1];
   assert.equal(defaultOf('ndk-version'), table.ndk);
   assert.equal(defaultOf('java-version'), String(table.java));
+});
+
+test('selfTarget: accepts a bumped local stable version before its tag is pushed, and ignores betas', () => {
+  assert.deepEqual(selfTarget('https://github.com/3pino/works.git', '{"version":"0.19.0"}'), {
+    repo: '3pino/works',
+    version: 'v0.19.0',
+  });
+  assert.deepEqual(selfTarget('git@github.com:3pino/pino-works-server.git', '', '[package]\nversion = "0.3.9"\n'), {
+    repo: '3pino/pino-works-server',
+    version: 'v0.3.9',
+  });
+  assert.equal(selfTarget('https://github.com/3pino/widfull.git', '{"version":"0.0.1-beta.4"}'), null);
+  assert.equal(selfTarget('https://github.com/other/repo.git', '{"version":"1.0.0"}'), null);
 });

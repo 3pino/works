@@ -102,6 +102,26 @@ export function androidPins(text, table) {
   return out.sort((a, b) => a.index - b.index);
 }
 
+/** The repository (`3pino/<name>`) and stable version (`vX.Y.Z`) declared by this checkout, or null. */
+export function selfTarget(remoteUrl, packageJsonText, cargoTomlText = '') {
+  const repoMatch = /github\.com[:/](3pino\/[\w.-]+?)(?:\.git)?\/?$/.exec((remoteUrl ?? '').trim());
+  if (!repoMatch) return null;
+  let ver = null;
+  if (packageJsonText) {
+    try {
+      const v = JSON.parse(packageJsonText).version;
+      if (typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v)) ver = `v${v}`;
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+  if (!ver && cargoTomlText) {
+    const m = /^\s*version\s*=\s*"(\d+\.\d+\.\d+)"/m.exec(cargoTomlText);
+    if (m) ver = `v${m[1]}`;
+  }
+  return ver ? { repo: repoMatch[1], version: ver } : null;
+}
+
 /** The latest version among tags: the highest vX.Y.Z (kind `full`) or the highest major vN (kind `major`). Null if none. */
 export function latestVersion(tags, kind) {
   if (kind === 'major') {
@@ -221,6 +241,16 @@ function main() {
     .split('\0')
     .filter((rel) => rel && !SKIPPED_FILE.test(rel) && existsSync(join(root, rel)));
 
+  let originUrl = '';
+  try {
+    originUrl = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: root, encoding: 'utf8' }).trim();
+  } catch {
+    // a checkout without an origin remote still checks against remote tags
+  }
+  const rootPkg = existsSync(join(root, 'package.json')) ? readFileSync(join(root, 'package.json'), 'utf8') : '';
+  const rootCargo = existsSync(join(root, 'Cargo.toml')) ? readFileSync(join(root, 'Cargo.toml'), 'utf8') : '';
+  const self = selfTarget(originUrl, rootPkg, rootCargo);
+
   const cache = new Map();
   let failed = false;
   const latestOf = (repo, kind) => {
@@ -228,7 +258,9 @@ function main() {
     if (!cache.has(key)) {
       let latest = null;
       try {
-        latest = latestVersion(remoteTags(repo), kind);
+        const tags = remoteTags(repo);
+        if (self && repo === self.repo) tags.push(self.version);
+        latest = latestVersion(tags, kind);
       } catch (e) {
         console.error(`Could not read the tags of ${repo}: ${String(e.message).split('\n')[0]}`);
         failed = true;
