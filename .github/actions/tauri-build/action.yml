@@ -175,7 +175,7 @@ runs:
         "
     - name: Build and attach to the draft release
       if: inputs.job == 'desktop-release' && github.ref_type == 'tag'
-      uses: tauri-apps/tauri-action@v0
+      uses: tauri-apps/tauri-action@v1
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
         TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.tauri-signing-private-key }}

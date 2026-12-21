@@ -59,7 +59,7 @@
 - `package.json` の `icons` に、タグで固定して書く:
 
   ```json
-  "icons": "npx --yes -p github:3pino/works#v0.19.0 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
+  "icons": "npx --yes -p github:3pino/works#v0.21.0 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
   ```
 
 - アプリのアイコンとファビコン（`public/icon.svg`）は、`make-app-icons` の色のままにする（アプリごとに明るさを変えない）
@@ -98,7 +98,7 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 - アプリとサーバーのあいだの固定（pino-works-server が読む disnans・offsave の共有の crate、Disnans の CLI の試験が読む pino-works-server）も、同じく最新の正式版にする。ベータ版のタグは、`check-pins` の「最新」に数えない
 - `npx --yes -p github:3pino/works#<タグ> check-pins` で、遅れている固定を見つける。`--fix` でファイルを書き換える（そのあと、出力された `npm install "<名前>@<指定>"` と `cargo update -p <crate>` でロックファイルを更新する。ただの `npm install` は、git の依存を lock のコミットのままにする）。`package-lock.json` が `package.json` の固定と違う版を持っているとき（ビルドは lock の古い版を使う）も、同じく見つける。共通のリポジトリをリリースしたときと、アプリをリリースする前に実行する
 - Android の版（Android Gradle plugin・Gradle・compileSdk・targetSdk・NDK・Java）は、works の [android.json](../android.json) の表にそろえる。`check-pins` が、`build.gradle.kts`・`gradle-wrapper.properties`・ワークフローの `java-version` などを表と照らし合わせる（`--fix` で書き換える）。minSdk はアプリごとに違うので、[apps.json](../apps.json) の `androidMinSdk` に書き、`check-app` が照らす。Java は、CI も文書も 21
-- `actions/*` 以外のアクション（`gradle/actions/setup-gradle`・`android-actions/setup-android` など）は、`check-pins` が見ない。使うときは、手で最新の版を確認する
+- `actions/*` 以外のアクション（`gradle/actions/setup-gradle`・`android-actions/setup-android`・`tauri-apps/tauri-action` など）も、`@vN`（メジャーの版）で固定しているものは、`check-pins` が最新のメジャーと比べる。`@stable`・コミットの SHA・`@vN.M` の固定は見ない。メジャーを上げるときは、変更点（破壊的な変更）を読んでからにする
 - ライブラリの `peerDependencies` は、使える最小の版を範囲（`>=`）で書く。最新にそろえるのは、`devDependencies` とアプリの依存
 - 置き換えているときは、`npm install "<名前>@<指定>"` で lock を更新し、型・試験・ビルドが通ることを確認してから push する
 

@@ -27,6 +27,22 @@ test('findPins: npm, Cargo, works (npx, raw URL, action) and GitHub Actions', ()
   ]);
 });
 
+test('findPins: other actions by their major version (the repo, not the path)', () => {
+  const text = [
+    '  - uses: gradle/actions/setup-gradle@v6',
+    '  - uses: tauri-apps/tauri-action@v0',
+    '  - uses: Swatinem/rust-cache@v2',
+    '  - uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@v0.3',
+    '  - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0',
+    '  - uses: ./.github/workflows/env-daemons.yml',
+  ].join('\n');
+  assert.deepEqual(brief(findPins(text)), [
+    '1 gradle/actions v6 major',
+    '2 tauri-apps/tauri-action v0 major',
+    '3 Swatinem/rust-cache v2 major',
+  ]);
+});
+
 test('findPins: a range, a branch and an ignored line are not pins', () => {
   const text = [
     '"peer": ">=0.4.1",',

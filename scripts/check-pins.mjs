@@ -9,13 +9,12 @@
 //   npm       github:3pino/<repo>#vX.Y.Z  /  git+https://github.com/3pino/<repo>.git#vX.Y.Z
 //   Cargo     git = "https://github.com/3pino/<repo>", tag = "vX.Y.Z"
 //   works     github:3pino/works#vX.Y.Z (npx)  /  raw.githubusercontent.com/3pino/works/vX.Y.Z/...  /  3pino/works/.github/actions/<name>@vX.Y.Z
-//   Actions   actions/<name>@vN  (the latest major version)
+//   Actions   actions/<name>@vN  and  <owner>/<repo>[/<path>]@vN  (the latest major version; `@stable`, a commit SHA and `@vN.M` are not checked)
 //   reusable  3pino/works/.github/workflows/<name>.yml@vX.Y.Z
 // The latest version is the highest tag of the repository (git ls-remote). Every app uses the latest versions (docs/conventions.md).
 // Android: the versions in android.json (next to this script's directory) are compared too: the Android Gradle plugin,
 // Gradle (gradle-wrapper.properties), compileSdk / targetSdk, the NDK, and Java (`java-version:` in workflows,
-// java-N-openjdk in docs). minSdk is each app's (check-app). Actions outside actions/* (gradle/actions/setup-gradle,
-// android-actions/setup-android, ...) are not checked: check them by hand.
+// java-N-openjdk in docs). minSdk is each app's (check-app).
 // A line containing `check-pins:ignore` is skipped.
 // Also checked: a package-lock.json next to a package.json must hold the version that package.json pins for each
 // 3pino git dependency (a plain `npm install` keeps the commit that is already locked, so the build would use an older version).
@@ -42,6 +41,8 @@ export const PATTERNS = [
   { kind: 'full', re: /uses:\s*(?<repo>3pino\/[\w-]+)\/\.github\/actions\/[\w-]+@(?<version>v\d+\.\d+\.\d+)/g },
   { kind: 'full', re: /uses:\s*(?<repo>3pino\/[\w-]+)\/\.github\/workflows\/[\w.-]+@(?<version>v\d+\.\d+\.\d+)/g },
   { kind: 'major', re: /uses:\s*(?<repo>actions\/[\w-]+)@(?<version>v\d+)\b/g },
+  // Other people's actions (gradle/actions/setup-gradle@v6 -> repo gradle/actions). Not `@v0.3` (the lookahead)
+  { kind: 'major', re: /uses:\s*(?<repo>(?!(?:actions|3pino)\/)[\w-]+\/[\w.-]+)(?:\/[\w./-]+)?@(?<version>v\d+)(?![.\w])/g },
 ];
 
 /** Pins in a file's text: [{ line, repo, version, kind, index (offset of the version in the text) }]. */
