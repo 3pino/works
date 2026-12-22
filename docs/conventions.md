@@ -1,35 +1,51 @@
 # 共通のルール
 
+最終更新: v0.21.0
+
 3pino Works の各アプリ共通のルール
 
 ## コードの言語
 
 - 識別子・コメント・ログ・例外・CLI のエラー・テスト名、コミットメッセージは、英語
 - 利用者に見える文言（画面・通知など）は、日本語。
-- 前からある日本語のコメント・ログ・テスト名は、そのコードを直すときに英語にする（まとめて訳すだけの変更はしない）
+- 前からある日本語のコメント・ログ・テスト名は、そのコードを直すときに英語にする（翻訳のみの変更はしない）
 
 ## 文書ファイル
+
+### 置き場所
+
+- 直下の `README.md` には利用者向けの概要を、`CONTRIBUTING.md` には開発・確認・リリースの基本手順を書く。
+- アプリの `docs/` には利用者向けの手順や仕様を書く。Disnans のプラグインの使い方・作り方も含む。
+- 共通パッケージ（tauri-kit・ui-kit-web・app-kit-web・viewer-kit-web・design-system）では原則 `docs/` を使わない。使い方は `README.md` から案内する。
+- 設計・構成・開発手順など、開発者向けの詳細は `development/` に置く。全リポジトリ共通の決まりは従来どおり works の `docs/` に置き、各リポジトリから参照する。
+- 開発計画と残作業は、実行中のものもリポジトリに置かない。`~/orca/projects/3pino-works/plans/plan-<リポジトリ名>-<主題>.md` に保存する。移すときは既存の計画を上書きせず、内容をコピーして確認してから元を削除する。実装済みの設計は計画と分けて `development/` に残す。
+- 文書を移すときは、README・他のリポジトリ・コード・ワークフローのリンクと参照も更新する。公開文書からローカルの計画にはリンクしない。
+
+### 確認した版
+
+- 手書きの Markdown には、先頭のタイトル直後に空行で区切って `最終更新: v1.2.3` と書く。front matter があれば先頭に残す。対象外は `AGENTS.md`・ライセンス・自動生成文書・CHANGELOG。外部からそのまま取り込んだ文書も書き換えない。
+- 版は、既定ブランチに取り込まれた最新の公開リリース（ベータ版を含む）。タグで配るリポジトリでは公開した版タグを使う。公開版がまだない場合は `最終更新: 未リリース` と書く。いずれも文書を実装と照合し、古い説明を直してから記す。版の一括更新はしない。
+
+### ローカルの作業用ファイル
+
 - AI への指示は `AGENTS.md` に書き、 .gitignore に登録する（git に入れない）。AI の道具の設定・スキル（`.pi/`）も同じ
-- ユーザーからの指摘は、**works の `FEEDBACKS.md` の 1 か所**に書き、 .gitignore に登録する（git に入れない）。アプリごとには分けない。公開する文書では、この 2 つのファイルに触れない。
-  - 見出しは `## [アプリ名] タイトル`（アプリ名はリポジトリ名: pinohub・disnans・fixplor・offsave・kakiume・widfull・pino-works-server・tauri-kit・ui-kit-web・app-kit-web・viewer-kit-web・design-system・works）。印は書く側は任意で、無いときは AI が内容から決めて付ける（迷うときだけ聞く）。複数のリポジトリにかかるときは、主な 1 つを付け、他は `対応` に書く
+- ユーザーからの指摘は、**親フォルダ（`~/orca/projects/3pino-works/`）の `FEEDBACKS.md` の 1 か所**に書く（git に入れない）。アプリごとには分けない。公開する文書では、この 2 つのファイルに触れない。
+  - 見出しは `## アプリ名: タイトル`（表示名: Pinohub・Disnans・Fixplor・Offsave・Kakiume・Widfull・3pino Works Server。共有のリポジトリは「共通パッケージ」、全体は「3pino Works」）。書く人がアプリ名を省いた場合は AI が内容から決める（判断できないときのみ聞く）。複数のリポジトリにかかるときは、主な 1 つを付け、他は `対応` に書く
   - AI は、アプリのリポジトリで作業するとき、このファイルからそのアプリの項目を読む（各リポジトリの `AGENTS.md` に、そう書く）。対応したら、同じ項目に `対応` と `状態` を書く
   - 先送りにする項目（「いつか」「あとで」）は、末尾の `# いつか` の下に置く
-  - 確認が済んだ項目（ユーザーが確認したと言ったもの）は、AI が `FEEDBACKS_archive/<年>-<月>.md` へ移す（こちらも .gitignore に登録する）。無いときは作る
-- 開発・リリースの基本は、リポジトリ直下の `CONTRIBUTING.md`（動かす・確認する・リリースの要点）。利用者向けの説明は `README.md`。
-- 詳細（設計・構成・リリースの細かい手順など）は `docs/` の `.md` に書き、`CONTRIBUTING.md` からリンクする。
-- アプリ共通の決まり（リリースの形など）は works の `docs/` に書き、アプリ側は固有の手順だけにする。
+  - 計画の詳細は `plans/` にまとめ、項目には状態と `詳細:` の参照を残す。ユーザーが確認済みと伝えた項目は `FEEDBACKS.md` から消す。
 
 ## 日本語の表現
 - 「端末」ではなく「デバイス」（CLI/TUI の terminal の意味なら「ターミナル」）を使う <!-- check-typos:ignore -->
 - 比喩ではなく、直接の語を使う。「穴」ではなく、未対応・未整備・未実装・対応範囲外・制約など（何がどうなっているかを、そのまま言う）。`check-typos` が見つける <!-- check-typos:ignore -->
 - 「口」（入口・受け口・窓口・差し込み口・「同期の口」など）も比喩。何を指すかを、インターフェース・API・関数・受け取る側・エントリーポイントのように、そのまま言う。人口・口座・蛇口など、本当の語は使える。`check-typos` が見つける <!-- check-typos:ignore -->
-- 話し言葉の言い回しをみだりに使わない。「確かめる」ではなく「確認する」、「ほか」ではなく「他」。見つけるのは一覧（`scripts/typos.tsv`）の語だけなので、見つけたら一覧に足す <!-- check-typos:ignore -->
-- 語末の「ー」は、語ごとに統一する。「ー」を付けない: フォルダ・メモリ・コンピュータ・スキャナ・エディタ・プロバイダ・ブラウザ・アダプタ・バッファ・パラメータ・エンコーダ・デコーダ。「ー」を付ける: サーバー・ユーザー・ドライバー・インストーラー・アンインストーラー。見つけるのは、表記が分かれる語すべてではなく、一覧（`scripts/typos.tsv`）の語だけ。新しい語は一覧に足す（「ー」の無い語はその語を、「ー」のある語は `re:語(?!ー)` を登録する） <!-- check-typos:ignore -->
-- 画面に出る文字（コードの文字列、Svelte のマークアップ、Android の `.xml`）は、動作・接続・停止・入力・必要のような、操作の画面の語にそろえる（「動いています」ではなく「動作しています」、「つながりません」ではなく「接続できません」）。`scripts/typos.tsv` の種類 `ui` の語を、`check-typos` がコードの文字列とマークアップだけから見つける（コメント・識別子・文書は見ない）。アプリにしか無い言い換えは、アプリの `scripts/typos.tsv` に `ui` で足す <!-- check-typos:ignore -->
+- 話し言葉の言い回しをみだりに使わない。「確かめる」ではなく「確認する」、「ほか」ではなく「他」。見つけるのは一覧（`scripts/typos.tsv`）にある語のみなので、見つけたら一覧に足す <!-- check-typos:ignore -->
+- 語末の「ー」は、語ごとに統一する。「ー」を付けない: フォルダ・メモリ・コンピュータ・スキャナ・エディタ・プロバイダ・ブラウザ・アダプタ・バッファ・パラメータ・エンコーダ・デコーダ。「ー」を付ける: サーバー・ユーザー・ドライバー・インストーラー・アンインストーラー。見つけるのは、表記が分かれる語すべてではなく、一覧（`scripts/typos.tsv`）の語のみ。新しい語は一覧に足す（「ー」の無い語はその語を、「ー」のある語は `re:語(?!ー)` を登録する） <!-- check-typos:ignore -->
+- 画面に出る文字（コードの文字列、Svelte のマークアップ、Android の `.xml`）は、動作・接続・停止・入力・必要のような、操作の画面の語にそろえる（「動いています」ではなく「動作しています」、「つながりません」ではなく「接続できません」）。`scripts/typos.tsv` の種類 `ui` の語を、`check-typos` がコードの文字列とマークアップのみから見つける（コメント・識別子・文書は見ない）。アプリにしか無い言い換えは、アプリの `scripts/typos.tsv` に `ui` で足す <!-- check-typos:ignore -->
 
 ## アプリの名前
 
-- 正式名称は、先頭だけ大文字: Pinohub・Disnans・Fixplor・Kakiume・Offsave・Widfull（Pinohub を先頭に、あとはアルファベット順。一覧の順は `apps.json` と同じ）。全体の名前は 3pino Works（p は小文字、Works は大文字）。`check-typos` が `3Pino Works` を見つける <!-- check-typos:ignore -->
+- 正式名称は、先頭のみ大文字: Pinohub・Disnans・Fixplor・Kakiume・Offsave・Widfull（Pinohub を先頭に、あとはアルファベット順。一覧の順は `apps.json` と同じ）。全体の名前は 3pino Works（p は小文字、Works は大文字）。`check-typos` が `3Pino Works` を見つける <!-- check-typos:ignore -->
 - 利用者に見えるところ（画面・通知・ウィンドウの題・Android のアプリ名・エラー）は、正式名称で書く
 - 正式名称にしないもの: リポジトリ名・パッケージ名・識別子・URL・CLI のコマンド（`disnans messages` など）・設定のキー。インストール先が変わるので、`productName` も変えない
 
@@ -46,10 +62,10 @@
 
 ## 設定の行と画面の遷移
 
-- 設定の行（`SettingRow`）は、左からアイコン（あるときだけ。無ければ置かない）・文字列（名前と説明）・右側の操作の順に並べる。押して小項目などへ移る行（`onclick`）は、右端に Lucide の `chevron-right` を出す（`SettingRow` が自動で付ける）
+- 設定の行（`SettingRow`）は、左からアイコン（任意）・文字列（名前と説明）・右側の操作の順に並べる。押して小項目などへ移る行（`onclick`）は、右端に Lucide の `chevron-right` を出す（`SettingRow` が自動で付ける）
 - 画面の切り替えには `@3pino/ui-kit-web` のスライド遷移（`watchTabSlide`・`watchSubSlide`）を使う:
   - ナビバーの切り替えは、下の横並び（モバイル）では横、左の縦並び（`.nav-bar-side`）では縦にスライドする
-  - 設定の小項目や詳細画面への移動・戻りは横にスライドする。上端の見出し（`PanelBar`）はスライドさせず、中身だけを動かす
+  - 設定の小項目や詳細画面への移動・戻りは横にスライドする。上端の見出し（`PanelBar`）はスライドさせず、中身のみを動かす
 
 ## アプリアイコン
 
@@ -67,7 +83,7 @@
 
 ## GitHub Actions
 
-- Ubuntu は `ubuntu-26.04`（2027 年度末まで）。`ubuntu-latest` は使わない。サーバー（pino-works-server）だけ `ubuntu-22.04`（[release.md](release.md) の「決まり」）
+- Ubuntu は `ubuntu-26.04`（2027 年度末まで）。`ubuntu-latest` は使わない。サーバー（pino-works-server）のみ `ubuntu-22.04`（[release.md](release.md) の「決まり」）
 - Windows は `windows-latest`。Linux と違い、配布物が動く OS の版は、ビルドした環境の版で変わらない（glibc のような縛りが無い）。版の入れ替わりで壊れたときに固定する
 - どのリポジトリも、CI で `check-docs`・`check-typos`・`check-pins` を動かす。works の定期ワークフロー（`pins.yml`）でも全リポジトリの固定を確認する。版を持つリポジトリ（アプリ・サーバー）は、タグを付けない `release-version check` も（一覧のファイルどうしの版のずれを、リリースの前に見つける）
 - アプリのリポジトリは、CI で `check-app <id>` も動かす（[apps.json](../apps.json) の色味・ロゴ・識別子・更新の鍵・作る OS と、リポジトリが一致するか）。アプリを足すとき、色味やロゴを変えるときは、先に apps.json を変えて works をリリースする
@@ -82,15 +98,15 @@
 SVG はスクリプトを含められる。次のように、「描く側」と「配る側」に分けて扱う。
 
 - **描く側（クライアント）**: SVG は画像として扱うが、必ず `<img>` で描く（アドレス・data URL・Blob URL）。`<img>` ではスクリプトが動かず、外のものも読まない。DOM に直接入れない（`{@html}`・`innerHTML`・`<object>`・`<embed>`・`<iframe>`）。透けるので、サムネイルもプレビューも、市松模様の上に置く。ピクセルにするとき（コピーなど）は、`<img>` から canvas に描く。SVG は自分の大きさが小さいことがあるので、長辺 1024 px まで拡大してからにする
-  - 例外はアイコン: DOM に入れるのは、ui-kit-web の `registerIcon` を通したものだけ（`<script>`・イベント属性・`javascript:` のリンクを取り除く）
+  - 例外はアイコン: DOM に入れるのは、ui-kit-web の `registerIcon` を通したもののみ（`<script>`・イベント属性・`javascript:` のリンクを取り除く）
 - **配る側（サーバー）**: SVG・HTML・XHTML・XML・JS・CSS は、ブラウザが文書として開ける形では返さない。`Content-Disposition: attachment` と `X-Content-Type-Options: nosniff` を付ける（`<img>` は `Content-Disposition` を見ないので、これでも描ける）。拡張子から型を推測する表にも、これらは入れない（`application/octet-stream` に任せる）
-- **型の信じ方**: 送り手が言う型を、そのままアドレスに入れない。画像の `data:` アドレスに使う型は、`image/<英数字・.・+・->` の形だけを受け付ける
+- **型の信じ方**: 送り手が言う型を、そのままアドレスに入れない。画像の `data:` アドレスに使う型は、`image/<英数字・.・+・->` の形のみを受け付ける
 - **現状**: Fixplor（一覧・プレビューで `<img>`、市松模様）と Pinohub（履歴とコピー）は、この形。pino-works-server は、Disnans のファイルと Pinohub のクリップを `attachment`（どちらも `nosniff`）で返し、Disnans は拡張子から SVG の型を付けない。そのため Disnans の添付の SVG は、いまはファイルとして出る（画像として出すなら、この形に従う）
 
 ## 誤字
 
-- 誤字を見つけたら、直すだけでなく、works の `scripts/typos.tsv` に `typo<TAB>誤り<TAB>正しい語` を足す（アプリにしか無い語や表現の決まりは、そのアプリの `scripts/typos.tsv`）。`check-typos` が、CI で同じ誤字を見つける。commit の前にも、pre-commit のフックで動かす。works の [hooks/pre-commit](../hooks/pre-commit) をリポジトリの `.githooks/pre-commit` に写し、各自が一度だけ `git config core.hooksPath .githooks` を実行する（CONTRIBUTING.md に書く）。フックは `check-typos --staged`（ステージした内容だけを見る）を動かす
-- `check-typos` は git 管理のファイルだけを探す。git 管理していないメモ（`FEEDBACKS.md` など）は見ないので、書いたあと自分で読む
+- 誤字を見つけたら、文書やコードを直し、works の `scripts/typos.tsv` に `typo<TAB>誤り<TAB>正しい語` を足す（アプリにしか無い語や表現の決まりは、そのアプリの `scripts/typos.tsv`）。`check-typos` が、CI で同じ誤字を見つける。commit の前にも、pre-commit のフックで動かす。works の [hooks/pre-commit](../hooks/pre-commit) をリポジトリの `.githooks/pre-commit` に写し、各自が初回に `git config core.hooksPath .githooks` を実行する（CONTRIBUTING.md に書く）。フックは `check-typos --staged`（ステージした内容のみを見る）を動かす
+- `check-typos` は git 管理のファイルのみを探す。git 管理していないメモ（`FEEDBACKS.md` など）は見ないので、書いたあと自分で読む
 
 ## 依存の版
 
@@ -106,5 +122,5 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 
 - 拡張性、つまりユーザーが自由に決められるような環境の整備を充実させるのが大原則。
 - devtoolsは開けるようにする。
-- Android の利用者は、全員 [Shizuku](https://shizuku.rikka.app/) を入れている前提にする。Shizuku で付けられる権限・設定（電池の最適化の対象外、通知の許可、`WRITE_SECURE_SETTINGS` など）は、設定画面への案内ではなく、確認の結果に「直す」の 1 つのボタンを置いて済ませる
+- Android の利用者は、全員 [Shizuku](https://shizuku.rikka.app/) を入れている前提にする。Shizuku で付けられる権限・設定（電池の最適化の対象外、通知の許可、`WRITE_SECURE_SETTINGS` など）は、設定画面への案内ではなく、app-kit-web の `SettingChecks` を使う。「Android の権限」から項目ごとの確認を開き、不足があれば `circle-exclamation-point` と「修正」を表示する
 

@@ -1,5 +1,7 @@
 # 3pino の共通パッケージ早見表
 
+最終更新: v0.21.0
+
 「どれに何を足すか」「どれが何に頼るか」を 1 か所で確認するための表です。
 各パッケージの詳しい説明は、それぞれの README を見てください。
 
@@ -14,7 +16,7 @@
 
 このリポジトリ（`works`）は、パッケージではなく、アプリの作り方・出し方の決まりとツールの置き場です（[release.md](release.md)・[conventions.md](conventions.md)）。
 
-ファイルエクスプローラーの部品 `@3pino/explorer-kit` は、Fixplor だけが使うので、この一覧には入れません。fixplor の中のパッケージ（[`packages/explorer-kit`](https://github.com/3pino/fixplor/tree/main/packages/explorer-kit)）で、単独のリポジトリはありません。
+ファイルエクスプローラーの部品 `@3pino/explorer-kit` は、Fixplor のみが使うので、この一覧には入れません。fixplor の中のパッケージ（[`packages/explorer-kit`](https://github.com/3pino/fixplor/tree/main/packages/explorer-kit)）で、単独のリポジトリはありません。
 
 ## 依存の向き
 
@@ -49,14 +51,16 @@ graph LR
 
   explorer --> app
   explorer --> ui
+  explorer --> viewer
   viewer --> app
   viewer --> ui
+  viewer --> ds
   app --> ui
   app --> ds
-  ui -.->|クラス名だけ使う| ds
+  ui -.->|クラス名を使う| ds
 ```
 
-- `ui-kit-web` は CSS を持たず、`design-system` のクラス名だけを使う（点線）
+- `ui-kit-web` は CSS を持たず、`design-system` のクラス名を使う（点線）
 
 ## どこに置くか
 
@@ -83,14 +87,15 @@ graph LR
 | `tauri-kit` | アプリの `lib.rs` の定型（`BuilderExt` の `with_single_instance`（2 つ目の起動の引数を受けるなら `with_single_instance_args`）・`with_updater`・`with_platform`、コマンド `commands::open_devtools`） | すべて |
 | `tauri-plugin-apk-updater` | Android で、GitHub Releases の APK を取って、インストーラーを開く | Kakiume 以外（Kakiume は Android が無い） |
 | `tauri-plugin-haptics` | Android で、操作の合図の短い振動。アプリの設定・サイレント・集中モードで止める。Web 側は `@3pino/app-kit-web/core/haptics` の `createHaptics` | Disnans・Fixplor・Widfull |
-| `tauri-plugin-pinohub` | Pinohub との連携: 3pino Works Server のアドレスを尋ねる（Android は Pinohub に、PC は Pinohub の設定ファイル）。Android では、Pinohub が渡す通知を受ける（`PinohubHandler`） | Disnans・Fixplor |
+| `tauri-plugin-shizuku` | Android の権限や設定を確認・修正する | Android 対応の全アプリ |
+| `tauri-plugin-pinohub` | Pinohub との連携: 3pino Works Server のアドレスを尋ねる（Android は Pinohub に、PC は Pinohub の設定ファイル）。Android では、Pinohub が渡す通知を受ける（`PinohubHandler`） | Disnans・Fixplor・Offsave |
 
 - crates.io には出さない。`Cargo.toml` に **git の依存（タグ指定）**で書く: `{ git = "https://github.com/3pino/tauri-kit", tag = "vX.Y.Z" }`
 - `tauri-kit` の `with_platform(名前, &情報)` は、`window.<名前>` に OS の事実を入れる（Web 側は `configurePlatform({ globalName })`）。名前を `platform::DEFAULT_GLOBAL_NAME`（`__APP_PLATFORM__`）にすれば、Web 側の指定は要らない
 - `tauri-plugin-updater`・`tauri-plugin-process` は、`with_updater()` が登録するが、アプリの `Cargo.toml` にも直接の依存として残す（`tauri-build` は、直接の依存からしか権限を見つけない）
-- `apk-updater` は、`tauri.conf.json` の `plugins.apk-updater.repo`（`owner/name`）に、リリースを置くリポジトリを書く。APK の取得と最新のリリースの確認は、そのリポジトリだけを許す
+- `apk-updater` は、`tauri.conf.json` の `plugins.apk-updater.repo`（`owner/name`）に、リリースを置くリポジトリを書く。APK の取得と最新のリリースの確認は、そのリポジトリに限る
 - JS 側からは `plugin:apk-updater|…` で呼ぶ。権限は `apk-updater:default`
-- `haptics` は、`.plugin(tauri_plugin_haptics::init())`（Android だけ）と権限 `haptics:default`。鳴らすのは、アプリの設定がオン・着信音がサイレントでない・集中モードが「すべて許可」のときだけ。JS からは `plugin:haptics|vibrate`・`plugin:haptics|set_enabled`
+- `haptics` は、`.plugin(tauri_plugin_haptics::init())`（Android のみ）と権限 `haptics:default`。鳴らすのは、アプリの設定がオン・着信音がサイレントでない・集中モードが「すべて許可」の場合のみ。JS からは `plugin:haptics|vibrate`・`plugin:haptics|set_enabled`
 - Kotlin の試験は、tauri-kit の CI が動かす（`android-check/`。Rust や APK なしに、各プラグインの Kotlin をコンパイルして試験する）。取り込むアプリの Android プロジェクトでも、`./gradlew :tauri-plugin-apk-updater:testDebugUnitTest` のように動かせる
 - 1 つのアプリにしか要らない Android の処理は、共通にせず、アプリの `plugins/` に置く
 - 変えたらバージョンを上げて `git tag vX.Y.Z`。取り込む側は、`Cargo.toml` の `tag` を上げて、`cargo update -p <クレート名>` で `Cargo.lock` を直す
