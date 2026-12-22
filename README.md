@@ -1,5 +1,7 @@
 # 3pino Works
 
+最終更新: v0.21.0
+
 **3pino Works** の一覧。
 
 ## アプリ
@@ -30,7 +32,7 @@
 
 ## 共通の Tauri プラグイン（Rust・Kotlin）
 
-- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、`apk-updater`・`haptics`・`pinohub`（Pinohub へのサーバーの問い合わせと、Pinohub が渡す通知を受け取る部品）
+- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、`apk-updater`・`haptics`・`shizuku`（Android の権限や設定の確認・修正）・`pinohub`（Pinohub へのサーバーの問い合わせと、Pinohub が渡す通知を受け取る部品）
 
 ## アクション（GitHub Actions）
 
@@ -46,7 +48,7 @@
 
 - [docs/packages.md](docs/packages.md): 共通パッケージの早見表と、どこに置くか
 - [docs/release.md](docs/release.md): GitHub Releases で出す手順と決まり
-- [docs/conventions.md](docs/conventions.md): その他の共通の決まり
+- [docs/conventions.md](docs/conventions.md): 文書の置き場所・確認した版の書き方など、全リポジトリ共通の決まり
 
 ## ツール
 
@@ -57,7 +59,7 @@
 | [scripts/release-latest-json.sh](scripts/release-latest-json.sh) | リリースの `.sig` から Tauri の `latest.json` を作る |
 | [scripts/make-app-icons.mjs](scripts/make-app-icons.mjs) | 線画の `icon.svg` と `--hue` から、アプリアイコン一式とファビコンを作る（`inkscape` が要る） |
 | [scripts/check-docs.mjs](scripts/check-docs.mjs) | Markdown の相対リンクとアンカーを検査する |
-| [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字・言い回し・画面の言葉）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す（`--staged` でステージした内容だけ。[hooks/pre-commit](hooks/pre-commit) が使う） |
+| [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字・言い回し・画面の言葉）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す（`--staged` でステージした内容のみ。[hooks/pre-commit](hooks/pre-commit) が使う） |
 | [scripts/check-app.mjs](scripts/check-app.mjs) | アプリのリポジトリを [apps.json](apps.json) と照らし合わせる（`check-app <id>`: `icon.svg`・`--hue`・識別子・更新の鍵・作る OS）。ui-kit-web では `check-app --brand-icons src/brandIcons.ts` |
 | [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino のリポジトリと `actions/*` の固定が最新の版か、`package-lock.json` がその版を持っているか、Android の版が [android.json](android.json) と同じかを確認する（`--fix` で書き換える） |
 | [scripts/retry-transient.sh](scripts/retry-transient.sh) | 一時的な失敗（429）を待ってやり直す |
