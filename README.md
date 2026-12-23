@@ -8,20 +8,20 @@
 
 一覧の元は [apps.json](apps.json)（正式名称・説明・リポジトリ・色味・ロゴの線画・識別子・作る OS・署名の鍵）。他のリポジトリは、タグで固定して読むか、`check-app` で照らし合わせる。
 
-| アプリ | 役目 |
+| アプリ | 概要 |
 | --- | --- |
-| [Pinohub](https://github.com/3pino/pinohub) | スーパーアプリ: tailnet と AdGuard の常駐、Shizuku でのアプリのインストールと更新、3pino Works Server のアドレスの管理 |
+| [Pinohub](https://github.com/3pino/pinohub) | 統合ハブ |
 | [Disnans](https://github.com/3pino/disnans) | Discord の代わりの SNS |
 | [Fixplor](https://github.com/3pino/fixplor) | ファイルエクスプローラー |
 | [Kakiume](https://github.com/3pino/kakiume) | 日本語 IME（fcitx5, Windows） |
-| [Offsave](https://github.com/3pino/offsave) | 友達どうしで、スクリーンタイムを見守る |
-| [Widfull](https://github.com/3pino/widfull) | （ベータ版）ロック画面・通知・ランチャーのカスタム |
+| [Offsave](https://github.com/3pino/offsave) | 相互監視型スクリーンタイム |
+| [Widfull](https://github.com/3pino/widfull) | （ベータ版）ロック画面・通知・ランチャーのカスタム (Android) |
 
 ## サーバー
 
-| サーバー | 役目 |
-| --- | --- |
-| [pino-works-server](https://github.com/3pino/pino-works-server) | 3pino Works Server。Pinohub・Disnans・Offsave のサーバーを 1 つのプロセスに載せたもの(`/pinohub`・`/disnans`・`/offsave`) |
+| サーバー | 役目                                                                                 |
+| --- | ---------------------------------------------------------------------------------- |
+| [pino-works-server](https://github.com/3pino/pino-works-server) | 3pino Works Server。Pinohub・Disnans・Offsave のサーバー(`/pinohub`・`/disnans`・`/offsave`) |
 
 ## 共通パッケージ
 
@@ -32,7 +32,7 @@
 
 ## 共通の Tauri プラグイン（Rust・Kotlin）
 
-- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit`（単一インスタンス・更新の登録・デバイスの事実・開発者ツール）と、`apk-updater`・`haptics`・`shizuku`（Android の権限や設定の確認・修正）・`pinohub`（Pinohub へのサーバーの問い合わせと、Pinohub が渡す通知を受け取る部品）
+- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit` と、`apk-updater`・`haptics`・`shizuku`・`pinohub`
 
 ## アクション（GitHub Actions）
 
@@ -59,7 +59,7 @@
 | [scripts/release-latest-json.sh](scripts/release-latest-json.sh) | リリースの `.sig` から Tauri の `latest.json` を作る |
 | [scripts/make-app-icons.mjs](scripts/make-app-icons.mjs) | 線画の `icon.svg` と `--hue` から、アプリアイコン一式とファビコンを作る（`inkscape` が要る） |
 | [scripts/check-docs.mjs](scripts/check-docs.mjs) | Markdown の相対リンクとアンカーを検査する |
-| [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字・言い回し・画面の言葉）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す（`--staged` でステージした内容のみ。[hooks/pre-commit](hooks/pre-commit) が使う） |
+| [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字・言い回し・画面の言葉）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す |
 | [scripts/check-app.mjs](scripts/check-app.mjs) | アプリのリポジトリを [apps.json](apps.json) と照らし合わせる（`check-app <id>`: `icon.svg`・`--hue`・識別子・更新の鍵・作る OS）。ui-kit-web では `check-app --brand-icons src/brandIcons.ts` |
 | [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino のリポジトリと `actions/*` の固定が最新の版か、`package-lock.json` がその版を持っているか、Android の版が [android.json](android.json) と同じかを確認する（`--fix` で書き換える） |
 | [scripts/check-push.mjs](scripts/check-push.mjs) | `ci.yml` の検査のうちコンパイルの要らないものを、コミットに対して動かす（[hooks/pre-push](hooks/pre-push) が push のたびに使う。[決まり](docs/conventions.md#push-の前の検査)） |
