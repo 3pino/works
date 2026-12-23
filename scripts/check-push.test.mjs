@@ -127,6 +127,8 @@ jobs:
           NEEDS: '1'
       - run: node --test c.test.mjs
         shell: pwsh
+      - run: node --test c.test.mjs
+        shell: pwsh
 `,
     noPackages,
   );

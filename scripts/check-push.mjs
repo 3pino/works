@@ -203,6 +203,7 @@ export function plan(ciText, pkg) {
   const run = [];
   const skipped = [];
   const seen = new Set();
+  const seenSkipped = new Set();
   for (const step of runSteps(parseYaml(ciText))) {
     const { script, dir } = step;
     const lines = commandLines(script);
@@ -211,7 +212,8 @@ export function plan(ciText, pkg) {
     if (seen.has(key)) continue;
     const kinds = step.skip ? [] : lines.map((l) => commandKind(l, dir, pkg));
     if (step.skip || kinds.includes(null)) {
-      skipped.push({ script, dir, reason: step.skip ?? '対象外のコマンド' });
+      if (!seenSkipped.has(key)) skipped.push({ script, dir, reason: step.skip ?? '対象外のコマンド' });
+      seenSkipped.add(key);
       continue;
     }
     seen.add(key);
@@ -527,7 +529,10 @@ async function main(args) {
       console.log('実行する検査');
       for (const c of run) console.log(`  ${label(c)}`);
       console.log('対象外');
-      for (const c of skipped) console.log(`  ${label(c)}: ${c.reason}`);
+      for (const c of skipped) {
+        const [first, ...more] = commandLines(c.script);
+        console.log(`  ${label({ script: first ?? '', dir: c.dir })}${more.length ? ' …' : ''}: ${c.reason}`);
+      }
       return 0;
     } finally {
       slot.release();
