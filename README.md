@@ -62,6 +62,7 @@
 | [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字・言い回し・画面の言葉）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す（`--staged` でステージした内容のみ。[hooks/pre-commit](hooks/pre-commit) が使う） |
 | [scripts/check-app.mjs](scripts/check-app.mjs) | アプリのリポジトリを [apps.json](apps.json) と照らし合わせる（`check-app <id>`: `icon.svg`・`--hue`・識別子・更新の鍵・作る OS）。ui-kit-web では `check-app --brand-icons src/brandIcons.ts` |
 | [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino のリポジトリと `actions/*` の固定が最新の版か、`package-lock.json` がその版を持っているか、Android の版が [android.json](android.json) と同じかを確認する（`--fix` で書き換える） |
+| [scripts/check-push.mjs](scripts/check-push.mjs) | `ci.yml` の検査のうちコンパイルの要らないものを、コミットに対して動かす（[hooks/pre-push](hooks/pre-push) が push のたびに使う。[決まり](docs/conventions.md#push-の前の検査)） |
 | [scripts/retry-transient.sh](scripts/retry-transient.sh) | 一時的な失敗（429）を待ってやり直す |
 
 

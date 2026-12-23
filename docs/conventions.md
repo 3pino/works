@@ -108,6 +108,13 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 - 誤字を見つけたら、文書やコードを直し、works の `scripts/typos.tsv` に `typo<TAB>誤り<TAB>正しい語` を足す（アプリにしか無い語や表現の決まりは、そのアプリの `scripts/typos.tsv`）。`check-typos` が、CI で同じ誤字を見つける。commit の前にも、pre-commit のフックで動かす。works の [hooks/pre-commit](../hooks/pre-commit) をリポジトリの `.githooks/pre-commit` に写し、各自が初回に `git config core.hooksPath .githooks` を実行する（CONTRIBUTING.md に書く）。フックは `check-typos --staged`（ステージした内容のみを見る）を動かす
 - `check-typos` は git 管理のファイルのみを探す。git 管理していないメモ（`FEEDBACKS.md` など）は見ないので、書いたあと自分で読む
 
+## push の前の検査
+
+- works の [hooks/pre-push](../hooks/pre-push) をリポジトリの `.githooks/pre-push` に写し、各自が初回に `git config core.hooksPath .githooks` を実行する。
+- push のたびに、`.github/workflows/ci.yml` の検査のうちコンパイルの要らないもの（[check-push](../scripts/check-push.mjs)）を、push するコミットに対して動かす。失敗すると push は止まる。急ぐときは `git push --no-verify`。
+- 手で動かすときは `npx --yes -p github:3pino/works#<タグ> check-push`。対象の検査は `check-push --list` で見る。
+- 対象になるのは、works のツール・`npm test`・`npm run check`（`check:*`）・`npx svelte-check`・`npx vitest run`・`node --test`・`node <ファイル>.mjs --check`・`bash -n`。`env`・`if` のある手順は対象外。検査を足すときは、この形で 1 つの手順に書く。
+
 ## 依存の版
 
 - 3pino の共通のリポジトリ（works・app-kit-web・ui-kit-web・viewer-kit-web・design-system・tauri-kit）と、GitHub Actions（`actions/*`）は、**どのアプリ・リポジトリも最新の版**にする。タグで固定して書く（`main` を直に読まない）

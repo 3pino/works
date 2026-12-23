@@ -10,6 +10,7 @@
     "check-docs": "scripts/check-docs.mjs",
     "check-typos": "scripts/check-typos.mjs",
     "check-pins": "scripts/check-pins.mjs",
+    "check-push": "scripts/check-push.mjs",
     "release-version": "scripts/release-version.mjs"
   },
   "files": ["apps.json", "android.json", "scripts", "!scripts/*.test.mjs"],
