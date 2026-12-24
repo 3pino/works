@@ -12,13 +12,16 @@
 //   Actions   actions/<name>@vN  and  <owner>/<repo>[/<path>]@vN  (the latest major version; `@stable`, a commit SHA and `@vN.M` are not checked)
 //   reusable  3pino/works/.github/workflows/<name>.yml@vX.Y.Z
 // The latest version is the highest tag of the repository (git ls-remote). Every app uses the latest versions (docs/conventions.md).
+// Except the repositories in RELEASE_REPOS: there it is the published release (github.com/<repo>/releases/latest, read with curl),
+// and a pin newer than that fails and is left as it is.
 // Android: the versions in android.json (next to this script's directory) are compared too: the Android Gradle plugin,
 // Gradle (gradle-wrapper.properties), compileSdk / targetSdk, the NDK, and Java (`java-version:` in workflows,
 // java-N-openjdk in docs). minSdk is each app's (check-app).
 // A line containing `check-pins:ignore` is skipped.
 // Also checked: a package-lock.json next to a package.json must hold the version that package.json pins for each
 // 3pino git dependency (a plain `npm install` keeps the commit that is already locked, so the build would use an older version).
-// Exit code: 1 if a pin or a lock is behind (without --fix), 2 if the latest version could not be read, 0 otherwise.
+// Exit code: 1 if a pin or a lock is behind (without --fix) or a pin is not published yet, 2 if the latest version
+// could not be read, 0 otherwise.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -28,6 +31,9 @@ const IGNORE_MARKER = 'check-pins:ignore';
 // Lock files hold resolved versions; tests may hold old versions on purpose
 const SKIPPED_FILE = /(^|\/)(package-lock\.json|Cargo\.lock|pnpm-lock\.yaml|yarn\.lock)$|\.(test|spec)\.[^/]+$/;
 const SEMVER = /^v(\d+)\.(\d+)\.(\d+)$/;
+// Repositories whose release files are downloaded (by CI and so on): a tag alone is not usable yet.
+// Listed by hand: the shared packages only tag, and some still hold an old release (ui-kit-web).
+const RELEASE_REPOS = new Set(['3pino/pino-works-server']);
 
 /**
  * Each pattern captures the repository in `repo` (owner/name) and the pinned version in `version`.
@@ -66,7 +72,9 @@ export function findPins(text) {
       const line = lineOf(m.index);
       if (lines[line].includes(IGNORE_MARKER)) continue;
       const offset = m.index + m[0].lastIndexOf(m.groups.version);
-      pins.push({ line: line + 1, repo: m.groups.repo, version: m.groups.version, kind, index: offset });
+      // `vX.Y.Z-beta.N` is read as vX.Y.Z
+      const beta = text[offset + m.groups.version.length] === '-';
+      pins.push({ line: line + 1, repo: m.groups.repo, version: m.groups.version, kind, index: offset, beta });
     }
   }
   return pins.sort((a, b) => a.index - b.index);
@@ -135,11 +143,31 @@ export function latestVersion(tags, kind) {
   return `v${versions.at(-1).join('.')}`;
 }
 
-/** Pins that are behind: [{ ...pin, latest }]. `latestOf(repo, kind)` returns the latest version (or null). */
+/**
+ * Whether the pin is compared with the published release instead of the tags. Not for a repository's pins to itself
+ * (they are bumped before the release), nor for a beta pin (releases/latest never shows a beta).
+ */
+export function usesRelease(pin, selfRepo) {
+  return RELEASE_REPOS.has(pin.repo) && pin.repo !== selfRepo && !pin.beta;
+}
+
+/** The version that releases/latest redirects to, from the response headers. Throws for any other response. */
+export function releaseVersion(headers) {
+  const m = /^location:\s*\S+\/releases\/tag\/(v\d+\.\d+\.\d+)\s*$/im.exec(headers);
+  if (!m) throw new Error('releases/latest did not redirect to a version');
+  return m[1];
+}
+
+/** Whether a pin that differs from the published version is ahead of it (not published yet). */
+export function isUnpublished(version, published) {
+  return version !== published && latestVersion([version, published], 'full') === version;
+}
+
+/** Pins that are behind: [{ ...pin, latest }]. `latestOf(repo, kind, pin)` returns the latest version (or null). */
 export function stalePins(pins, latestOf) {
   const stale = [];
   for (const pin of pins) {
-    const latest = latestOf(pin.repo, pin.kind);
+    const latest = latestOf(pin.repo, pin.kind, pin);
     if (latest && latest !== pin.version) stale.push({ ...pin, latest });
   }
   return stale;
@@ -235,6 +263,15 @@ function remoteTags(repo) {
     .filter(Boolean);
 }
 
+function publishedVersion(repo) {
+  // curl, not the API: no rate limit and no login
+  return releaseVersion(
+    execFileSync('curl', ['-sS', '--fail', '--head', '--max-time', '30', `https://github.com/${repo}/releases/latest`], {
+      encoding: 'utf8',
+    }),
+  );
+}
+
 function main() {
   const fix = process.argv.includes('--fix');
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -254,16 +291,21 @@ function main() {
 
   const cache = new Map();
   let failed = false;
-  const latestOf = (repo, kind) => {
-    const key = `${repo}\t${kind}`;
+  const latestOf = (repo, kind, pin) => {
+    const released = usesRelease(pin, self?.repo);
+    const key = `${repo}\t${kind}\t${released}`;
     if (!cache.has(key)) {
       let latest = null;
       try {
-        const tags = remoteTags(repo);
-        if (self && repo === self.repo) tags.push(self.version);
-        latest = latestVersion(tags, kind);
+        if (released) latest = publishedVersion(repo);
+        else {
+          const tags = remoteTags(repo);
+          if (self && repo === self.repo) tags.push(self.version);
+          latest = latestVersion(tags, kind);
+        }
       } catch (e) {
-        console.error(`Could not read the tags of ${repo}: ${String(e.message).split('\n')[0]}`);
+        const what = released ? 'latest release' : 'tags';
+        console.error(`Could not read the ${what} of ${repo}: ${String(e.message).split('\n')[0]}`);
         failed = true;
       }
       cache.set(key, latest);
@@ -273,6 +315,7 @@ function main() {
 
   const android = JSON.parse(readFileSync(ANDROID_FILE, 'utf8'));
   let behind = 0;
+  let unpublished = 0;
   // dir -> Set of name@spec to install there
   const npmInstalls = new Map();
   const addInstalls = (dir, specs) => {
@@ -283,8 +326,12 @@ function main() {
     const buf = readFileSync(join(root, rel));
     if (buf.includes(0)) continue;
     const text = buf.toString('utf8');
-    const stale = stalePins(findPins(text), latestOf);
+    const differing = stalePins(findPins(text), latestOf);
+    const ahead = differing.filter((p) => usesRelease(p, self?.repo) && isUnpublished(p.version, p.latest));
+    const stale = differing.filter((p) => !ahead.includes(p));
     const androidStale = androidPins(text, android);
+    for (const p of ahead) console.log(`${rel}:${p.line}: ${p.repo} ${p.version} はまだ公開されていません。公開を待ってください`);
+    unpublished += ahead.length;
     if (stale.length === 0 && androidStale.length === 0) continue;
     for (const p of stale) console.log(`${rel}:${p.line}: ${p.repo} ${p.version} -> ${p.latest}`);
     for (const p of androidStale) console.log(`${rel}:${p.line}: Android ${p.key} ${p.version} -> ${p.latest} (android.json)`);
@@ -313,9 +360,11 @@ function main() {
     if (fix) addInstalls(dirname(rel), stale.map((s) => `${s.name}@${s.spec}`));
   }
 
+  if (unpublished > 0) process.exitCode = 1;
   if (failed) process.exitCode = 2;
-  else if (behind === 0 && lockBehind === 0) console.log('All pins are the latest.');
-  else if (fix) {
+  else if (behind === 0 && lockBehind === 0) {
+    if (unpublished === 0) console.log('All pins are the latest.');
+  } else if (fix) {
     if (behind > 0) console.log(`Updated ${behind} pin(s).`);
     console.log('Refresh the lock files:');
     // npm keeps the locked commit of a git dependency on a plain `npm install`; name them
@@ -326,8 +375,7 @@ function main() {
       for (const command of npmInstallCommands(pkgText, [...specs])) console.log(`  ${cd}${command}`);
     }
     console.log('  Cargo.toml: cargo update -p <crate> (or any cargo build)');
-  }
-  else process.exitCode = 1;
+  } else process.exitCode = 1;
 }
 
 // npx / npm bins are symlinks, so compare real paths

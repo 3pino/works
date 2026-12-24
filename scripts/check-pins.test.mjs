@@ -1,7 +1,7 @@
 // node --test scripts/check-pins.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyFixes, changedNpmSpecs, findPins, latestVersion, npmInstallCommands, selfTarget, stalePins, staleLocks } from './check-pins.mjs';
+import { applyFixes, changedNpmSpecs, findPins, isUnpublished, latestVersion, npmInstallCommands, releaseVersion, selfTarget, stalePins, staleLocks, usesRelease } from './check-pins.mjs';
 
 const brief = (pins) => pins.map((p) => `${p.line} ${p.repo} ${p.version} ${p.kind}`);
 
@@ -164,6 +164,30 @@ test('android.json: the defaults of the tauri-build action are its versions', as
   const defaultOf = (input) => new RegExp(`\\n  ${input}:\\n(?:    .*\\n)*?    default: '?([\\w.]+)'?`).exec(action)?.[1];
   assert.equal(defaultOf('ndk-version'), table.ndk);
   assert.equal(defaultOf('java-version'), String(table.java));
+});
+
+test('usesRelease: only the listed repositories, not their own pins nor a beta pin', () => {
+  const pinsOf = (text) => findPins(text).map((p) => usesRelease(p, '3pino/disnans'));
+  assert.deepEqual(pinsOf('s = { git = "https://github.com/3pino/pino-works-server", tag = "v0.3.14" }'), [true]);
+  assert.deepEqual(pinsOf('"a": "github:3pino/ui-kit-web#v0.4.3"'), [false]);
+  assert.deepEqual(pinsOf('"a": "github:3pino/pino-works-server#v0.3.14-beta.1"'), [false]);
+  const [own] = findPins('github:3pino/pino-works-server#v0.3.14');
+  assert.equal(usesRelease(own, '3pino/pino-works-server'), false);
+});
+
+test('releaseVersion: the tag that releases/latest redirects to, else an error', () => {
+  const headers = (to) => `HTTP/2 302 \r\ncontent-type: text/html\r\nlocation: ${to}\r\n\r\n`;
+  assert.equal(releaseVersion(headers('https://github.com/3pino/pino-works-server/releases/tag/v0.3.14')), 'v0.3.14');
+  // no published release, or a page that did not redirect
+  assert.throws(() => releaseVersion(headers('https://github.com/3pino/works/releases')));
+  assert.throws(() => releaseVersion('HTTP/2 200 \r\n\r\n'));
+});
+
+test('a pin ahead of the published release is not published; an older one is behind', () => {
+  assert.equal(isUnpublished('v0.3.14', 'v0.3.13'), true);
+  assert.equal(isUnpublished('v0.10.0', 'v0.9.0'), true);
+  assert.equal(isUnpublished('v0.3.13', 'v0.3.14'), false);
+  assert.equal(isUnpublished('v0.3.14', 'v0.3.14'), false);
 });
 
 test('selfTarget: accepts a bumped local stable version before its tag is pushed, and ignores betas', () => {
