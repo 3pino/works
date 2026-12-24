@@ -86,7 +86,7 @@
 - Ubuntu は `ubuntu-26.04`（2027 年度末まで）。`ubuntu-latest` は使わない。サーバー（pino-works-server）のみ `ubuntu-22.04`（[release.md](release.md) の「決まり」）
 - Windows は `windows-latest`。Linux と違い、配布物が動く OS の版は、ビルドした環境の版で変わらない（glibc のような縛りが無い）。版の入れ替わりで壊れたときに固定する
 - どのリポジトリも、CI で `check-docs`・`check-typos`・`check-pins` を動かす。works の定期ワークフロー（`pins.yml`）でも全リポジトリの固定を確認する。版を持つリポジトリ（アプリ・サーバー）は、タグを付けない `release-version check` も（一覧のファイルどうしの版のずれを、リリースの前に見つける）
-- アプリのリポジトリは、CI で `check-app <id>` も動かす（[apps.json](../apps.json) の色味・ロゴ・識別子・更新の鍵・作る OS と、リポジトリが一致するか）。アプリを足すとき、色味やロゴを変えるときは、先に apps.json を変えて works をリリースする
+- アプリのリポジトリは、CI で `check-app <id>` も動かす（[apps.json](../apps.json) の色味・ロゴ・識別子・更新の鍵・作る OS と、リポジトリが一致するか。Linux 版のあるアプリは、ウィンドウの app_id と同じ名前の `.desktop` が `.deb` に入るか）。アプリを足すとき、色味やロゴを変えるときは、先に apps.json を変えて works をリリースする
 
 ## ツールの呼び方
 
@@ -120,11 +120,12 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 [check-rust](../scripts/check-rust.mjs) が、Linux の PC で動かす。CI の中では動かさない。
 
 - 対象: Ubuntu の job の `cargo clippy` と `cargo test`。`cargo` の手順が無い crate の `tauri build --no-bundle`（tauri-build の `desktop-check`）は `cargo check` にする。手順の `env` は渡さない。`runner.os == 'Linux'` 以外の `if` がある手順と、知らない引数のあるコマンドは動かさない
+- Rust は自動では入れない（`RUSTUP_AUTO_INSTALL=0`）
 - 範囲: push する変更が届く workspace のみを、CI と同じコマンドで検査する。届かない push は、他の検査を待たない
 - 出力: `/dev/shm/check-push-rust-<uid>`（tmpfs）のみに置く。tmpfs でなければ動かさない。1 つのリポジトリが 8 GiB を超えたら作り直し、合計が 24 GiB を超えたら、使っていない期間が長いリポジトリから削除する。空きメモリが 16 GiB 未満なら古い出力を削除し、それでも足りなければ動かさない。ディスクに増えるのは、足りない依存 crate のソース（`CARGO_HOME`）
 - 隔離: build script と試験は bwrap の中で動かす。ファイルは読み取り専用で、ホーム・`/run`・`/tmp` は空（それぞれ 4 GiB まで）、ネットワークは無い。出力のうち書けるのは、取り出したファイル（`.git` は除く）と `target` のみ。隔離の外は、置き場所のリンクをたどらず、git を fsmonitor と hook なしで動かす。オーナーのデータ・D-Bus・画面・動作中のアプリには届かない
 - 重さ: 同時に 1 つのみ（他の Rust の検査は 15 分まで待つ）。1 コマンドは 10 分まで。低い優先度で、並列数は 6 まで
-- 版: CI と同じ最新の stable が、clippy つきで入っていれば使う。無ければ、入っている中で最も新しい版を使い、結果に CI の版を出す。Rust は自動では入れない
+- 版: CI と同じ最新の stable が、clippy つきで入っていれば使う。無ければ、入っている中で最も新しい版を使い、結果に CI の版を出す
 - tauri の `frontendDist` と `externalBin` は空の置き場所にする（`npm run build` はしない）
 - コンパイルエラー・clippy・試験の失敗は push を止める。ライブラリ不足、時間切れ、CI と違う版による E0658 と知らない lint など、コードと関係の無い理由では止めず、「Rust は未検査あり」と出す
 - 止めるときは `CHECK_PUSH_RUST=0 git push`

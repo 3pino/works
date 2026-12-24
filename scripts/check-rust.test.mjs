@@ -13,11 +13,13 @@ import {
   evict,
   fetchReason,
   freshTree,
+  installedToolchains,
   lock,
   makeRoom,
   outputRoot,
   outsideFiles,
   placeholders,
+  planRust,
   prepare,
   reaches,
   removeOutputs,
@@ -26,6 +28,8 @@ import {
   treeGit,
 } from './check-rust.mjs';
 import { cleanEnv, parseYaml } from './check-push.mjs';
+
+const linux = { skip: process.platform !== 'linux' };
 
 const temp = (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'check-rust-'));
@@ -133,6 +137,41 @@ test('only the workspaces the changes reach', () => {
   }
   for (const file of ['web/a.ts', 'other/src/lib.rs', 'README.md', 'core/README.md', 'core/android/A.kt']) assert.ok(!reached(file), file);
   assert.ok(reaches('Cargo.toml', null, [], []));
+
+  // a test that reads a directory or a file from its crate's directory
+  const read = outsideFiles(
+    [
+      ['core/src/deep/tests.rs', 'Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/settings.jsonc")'],
+      ['core/src/tests.rs', 'join("../fixtures/").join(name); join("../.."); join("../")'],
+    ],
+    ['core'],
+  );
+  const changes = (file) => reaches('core/Cargo.toml', [file], ['core'], read);
+  for (const file of ['examples/settings.jsonc', 'fixtures/a/b.txt']) assert.ok(changes(file), file);
+  for (const file of ['web/a.ts', 'README.md', 'examples/other']) assert.ok(!changes(file), file);
+});
+
+test('a change under a generated directory is checked', (t) => {
+  const { source, commit, env } = repository(t, {
+    '.github/workflows/ci.yml':
+      'jobs:\n  a:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: cargo test\n      - run: git diff --exit-code app/protocol/\n',
+    'Cargo.toml': '[workspace]\nmembers = ["core"]\n',
+    'core/Cargo.toml': '[package]\nname = "core"\n',
+  });
+  const todo = (file) => planRust({ source, commit, changed: [file], env })?.todo.length ?? 0;
+  assert.equal(todo('app/protocol/a.ts'), 1);
+  assert.equal(todo('app/other.ts'), 0);
+});
+
+test('looking at the toolchains never installs one', linux, (t) => {
+  const bin = temp(t);
+  const fake = (name, body) => {
+    writeFileSync(join(bin, name), `#!/bin/sh\n[ "$RUSTUP_AUTO_INSTALL" = 0 ] || exit 9\n${body}\n`);
+    chmodSync(join(bin, name), 0o755);
+  };
+  fake('rustup', 'echo "1.0.0-x (default)"');
+  fake('rustc', 'echo "rustc 1.0.0 (abc)"');
+  assert.deepEqual(installedToolchains({ PATH: `${bin}:${process.env.PATH}` }, '/nowhere'), [{ name: '1.0.0-x', version: '1.0.0', clippy: false }]);
 });
 
 test('a workflow with only unsupported cargo steps is reported as unchecked, a push without Rust is not', async (t) => {
@@ -192,8 +231,6 @@ test('the outputs of the repository unused the longest are removed first', (t) =
   assert.equal(evict(root, join(root, 'current'), 20, () => 10), 20);
   assert.deepEqual(['old', 'new', 'current'].map((n) => existsSync(join(root, n))), [false, true, true]);
 });
-
-const linux = { skip: process.platform !== 'linux' };
 
 test('one run at a time; the lock of a killed process is free', linux, async (t) => {
   const file = join(temp(t), 'lock');

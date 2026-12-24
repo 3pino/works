@@ -70,7 +70,8 @@ const good = {
   'icon.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\n  ${ICON}\n</svg>\n`,
   'app/package.json': JSON.stringify({ scripts: { icons: 'npx --yes -p github:3pino/works#v0.16.0 make-app-icons --hue 144 && tauri icon' } }),
   'app/src/app.css': ':root {\n  --hue: 144;\n}\n',
-  'app/src-tauri/tauri.conf.json': JSON.stringify({ identifier: 'dev.demo.app', plugins: { updater: { pubkey: 'cHVia2V5' } } }),
+  'app/src-tauri/tauri.conf.json': JSON.stringify({ productName: 'demo', identifier: 'dev.demo.app', plugins: { updater: { pubkey: 'cHVia2V5' } } }),
+  'app/src-tauri/Cargo.toml': '[package]\nname = "demo"\nversion = "1.0.0"\n\n[lib]\nname = "demo_lib"\n',
   '.github/workflows/release.yml': 'uses: 3pino/works/.github/actions/android-apk@v0.16.0\nruns-on: windows-latest\n',
 };
 
@@ -83,7 +84,7 @@ test('checkApp: names each difference', () => {
     ...good,
     'icon.svg': '<svg><path d="M3 6v14"/></svg>',
     'app/src/app.css': ':root {}\n',
-    'app/src-tauri/tauri.conf.json': JSON.stringify({ identifier: 'dev.demo.tool' }),
+    'app/src-tauri/tauri.conf.json': JSON.stringify({ productName: 'demo', identifier: 'dev.demo.tool' }),
     '.github/workflows/release.yml': 'runs-on: windows-latest\n',
   }));
   assert.equal(errors.length, 5);
@@ -92,6 +93,29 @@ test('checkApp: names each difference', () => {
   assert.match(errors.join('\n'), /identifier/);
   assert.match(errors.join('\n'), /updater pubkey/);
   assert.match(errors.join('\n'), /does not build android/);
+});
+
+test('checkApp: the .deb has the .desktop file named like the window app_id', () => {
+  const cargo = '[package]\nname = "demo-app"\n';
+  const missing = repo({ ...good, 'app/src-tauri/Cargo.toml': cargo });
+  assert.match(checkApp(app, missing).join('\n'), /app_id is demo-app, but the \.deb installs no demo-app\.desktop/);
+  const files = (to) => JSON.stringify({ bundle: { linux: { deb: { files: { [to]: 'linux/demo-app.desktop' } } } } });
+  const added = {
+    ...good,
+    'app/src-tauri/Cargo.toml': cargo,
+    'app/src-tauri/tauri.linux.conf.json': files('/usr/share/applications/demo-app.desktop'),
+    'app/src-tauri/linux/demo-app.desktop': '[Desktop Entry]\n',
+  };
+  assert.deepEqual(checkApp(app, repo(added)), []);
+  const { ['app/src-tauri/linux/demo-app.desktop']: _, ...noSource } = added;
+  assert.equal(checkApp(app, repo(noSource)).length, 1);
+  // the binary's own name wins over the package's, and enableGTKAppId makes the identifier the app_id
+  assert.deepEqual(checkApp(app, repo({ ...good, 'app/src-tauri/Cargo.toml': `${cargo}[[bin]]\nname = "demo"\npath = "src/main.rs"\n` })), []);
+  const gtk = JSON.stringify({ app: { enableGTKAppId: true } });
+  assert.match(checkApp(app, repo({ ...good, 'app/src-tauri/tauri.linux.conf.json': gtk })).join(), /app_id is dev\.demo\.app/);
+  // an app without Linux is not asked
+  const noLinux = { ...app, platforms: ['android', 'windows'] };
+  assert.deepEqual(checkApp(noLinux, missing), []);
 });
 
 test('checkBrandIcons: every app needs its logo', () => {

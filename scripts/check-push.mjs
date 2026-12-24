@@ -470,7 +470,8 @@ function cacheRoot(env) {
 const label = (c) => `${commandLines(c.script).join(' && ')}${c.dir === '.' ? '' : `（${c.dir}）`}`;
 
 async function main(args) {
-  const env = { ...cleanEnv(process.env), CI: 'true', GIT_TERMINAL_PROMPT: '0' };
+  // RUSTUP_AUTO_INSTALL: no check may put a toolchain on the disk
+  const env = { ...cleanEnv(process.env), CI: 'true', GIT_TERMINAL_PROMPT: '0', RUSTUP_AUTO_INSTALL: '0' };
   const hook = args[0] === '--hook';
   const list = args[0] === '--list';
   const rest = hook ? args.slice(1) : list ? args.slice(1) : args;
