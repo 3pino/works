@@ -210,3 +210,21 @@ test('the shared ui rules find the spoken verbs and leave the compounds', () => 
   }
   for (const s of ['受け入れる', '突き止める', '気に入って', '入力してください', '停止']) assert.ok(!found(s), s);
 });
+
+test('the shared ui rules: short written words are found in each form; other verbs with the same kanji are not', () => {
+  const list = parseList(readFileSync(new URL('./typos.tsv', import.meta.url), 'utf8')).filter((e) => e.kind === 'ui');
+  const found = (s) => findTypos({ files: ['a.ts'], readFile: () => `x = '${s}';\n`, list }).length > 0;
+  const bad = [
+    '記録を消す', '消した', '消せません', '画像を選ぶ', '選んでください', '選べません', 'ファイルの中身', 'メニューを出す', '画面に出します',
+    '通知を出せません', 'サーバーに届きません', '届かない', '届いた', '操作をやり直してください', '共有を始める', '始めた', '一覧を取れません',
+    '一覧を取ります', '取った', '直せません', '問題を直す', '直した内容', '一覧を読み直す', '読み直して',
+  ];
+  for (const s of bad) assert.ok(found(s), s);
+  const ok = [
+    '取り消す', '取り消しました', '問題は解消しました', '消去', '消費', '画面が消える', '抽選', '選択', '取り出す', '思い出します',
+    '引き出す', '呼び出し', '書き出し', '読み出せません', '見出し', '提出して', '出力', '届け出', 'お届けします', '行き届き',
+    '元に戻す・やり直す', 'redo をやり直す', 'やり直す (Ctrl+Y)', '使い始める', '開始します', 'はじめに', '受け取る', '聞き取れません', '読み取り',
+    '切り取り', '取り込み', '取り付ける', '取得します', 'やり取り', '乗っ取り', '取りこぼし', '見直す', '手直し', '起動し直す', 'つなぎ直します', '直接', '直後',
+  ];
+  for (const s of ok) assert.ok(!found(s), s);
+});
