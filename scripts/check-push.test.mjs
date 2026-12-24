@@ -221,7 +221,7 @@ function fixture(t) {
   write(repo, '.githooks/pre-push', readFileSync(join(ROOT, 'hooks', 'pre-push'), 'utf8'));
   chmodSync(join(repo, '.githooks', 'pre-push'), 0o755);
   git(repo, 'config', 'core.hooksPath', '.githooks');
-  write(repo, '.github/workflows/ci.yml', 'jobs:\n  a:\n    steps:\n      - run: npm ci\n        working-directory: app\n      - run: npm test\n        working-directory: app\n      - run: cargo test\n');
+  write(repo, '.github/workflows/ci.yml', 'jobs:\n  a:\n    steps:\n      - run: npm ci\n        working-directory: app\n      - run: npm test\n        working-directory: app\n      - run: cargo build\n');
   write(repo, 'app/package.json', '{ "name": "app", "version": "1.0.0", "scripts": { "test": "node --test" } }\n');
   write(repo, 'app/package-lock.json', '{ "name": "app", "version": "1.0.0", "lockfileVersion": 3, "requires": true, "packages": { "": { "name": "app", "version": "1.0.0" } } }\n');
   // Fails when git's variables reach it, or when a git command in another directory would act on this repository
@@ -315,7 +315,7 @@ test('by hand: exit codes, and only documents changed leave the tests out', posi
   const { repo, env, git, write, commit, push } = fixture(t);
   const run = (...args) => spawnSync('node', [SCRIPT, ...args], { cwd: repo, env, encoding: 'utf8' });
   assert.equal(run().status, 0);
-  assert.match(run('--list').stdout, /実行する検査\n {2}npm test（app）\n対象外\n {2}cargo test/);
+  assert.match(run('--list').stdout, /実行する検査\n {2}npm test（app）\n対象外\n {2}cargo build/);
   assert.equal(run('nothing').status, 2);
   assert.equal(push(repo, 'origin', 'main').status, 0);
   write(repo, 'README.md', 'text\n');
