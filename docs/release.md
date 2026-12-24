@@ -2,7 +2,7 @@
 
 最終更新: v0.21.0
 
-3pino Works のアプリ（デスクトップ・Android）は、GitHub Releases で配る。ストアには出さない。出す OS・形式はアプリごとに違う（Kakiume は Android も AppImage も無い）。
+3pino Works のアプリ（デスクトップ・Android）は、GitHub Releases で配る。ストアには出さない。デスクトップの配布物は、Linux が `.deb`、Windows がインストーラー。出す OS はアプリごとに違う（Kakiume は Android が無く、Widfull は Android のみ）。
 共通の手順は、このリポジトリの**アクション**と**ツール**にまとめてある。アプリの `release.yml` は、それを呼ぶ形にして、アプリ固有の部分（ビルドの設定・同梱物の確認・サーバーなど）のみを持つ。
 アプリ固有の手順は、各アプリの `CONTRIBUTING.md` にまとめ、詳しい手順は `development/` に置く。
 
@@ -131,23 +131,14 @@ jobs:
 
 `tauri-build` を使わず、自分でビルドして載せてもよい（Kakiume: IME 本体の C++・Rust と、ツールの Tauri を合わせて 1 つの `.deb`・インストーラーにする）。そのときも、配布物と `.sig` を下の「名前」で下書きへ載せれば（`gh release upload <タグ> <ファイル>`）、`release-publish` がそのまま使える。
 
-### 出す形式が違うアプリ
+### 出す形式
 
-`release-publish` の `bundles` に、アプリが出す形式を並べる（`appimage`・`deb`・`nsis`。既定は 3 つとも）。並べた形式の `.sig` が無ければ、公開を止める。
+`release-publish` の `bundles` に、アプリが出す形式を並べる（`deb`・`nsis`。既定は両方）。並べた形式の `.sig` が無ければ、公開を止める。
 
 | `bundles` | `latest.json` の platform |
 | --- | --- |
-| `appimage` | `linux-x86_64`・`linux-x86_64-appimage` |
 | `deb` | `linux-x86_64-deb` |
 | `nsis` | `windows-x86_64`・`windows-x86_64-nsis` |
-
-```yaml
-      - uses: 3pino/works/.github/actions/release-publish@v0.22.0
-        with:
-          app: kakiume
-          version: ${{ needs.create-release.outputs.version }}
-          bundles: deb nsis   # IME はシステムへ入れるので、AppImage は出さない
-```
 
 デスクトップの配布物が無いアプリ（Widfull は Android のみ）と、Tauri ではないもの（pino-works-server）は、`latest-json: false` にする。`release-create` を使わずに下書きを作ったときは、その ID を `release-id` に渡す（下書きはタグで検索できないことがあるため）。
 
@@ -162,7 +153,7 @@ jobs:
 ## 決まり
 
 - **版**: 1.2.3 の形（ベータ版は 1.2.3-beta.1）。`version-files.txt` の全ファイルで同じ値にする。タグは先頭に `v`
-- **名前**: 配布物は `<app>_<版>_amd64.deb`・`<app>_<版>_amd64.AppImage`・`<app>_<版>_x64-setup.exe`・`<app>_<版>_android-arm64.apk`。`latest.json` を作るツールと、アプリの更新（`apk-updater`）がこの名前を前提にする
+- **名前**: 配布物は `<app>_<版>_amd64.deb`・`<app>_<版>_x64-setup.exe`・`<app>_<版>_android-arm64.apk`。`latest.json` を作るツールと、アプリの更新（`apk-updater`）がこの名前を前提にする
 - **更新の署名**: Tauri の更新用の鍵（minisign）。公開鍵は `tauri.conf.json` の `plugins.updater.pubkey`。秘密鍵は Secrets `TAURI_SIGNING_PRIVATE_KEY`・`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
 - **鍵をなくす・変えると、配った利用者へ更新を届けられない**。控えをリポジトリの外の安全な場所に持つ
 - **各ビルドのジョブは `latest.json` を書かない**（`uploadUpdaterJson: false`）。`release-publish` で 1 回のみ作る
@@ -176,7 +167,7 @@ jobs:
 
 - [`scripts/release-version.mjs`](../scripts/release-version.mjs)（`release-version bump <X.Y.Z>`・`release-version check [<vX.Y.Z>]`）: 上の「版を上げる」
 - [`scripts/release-create-draft.sh`](../scripts/release-create-draft.sh) `<TAG> <NAME> <REPO> [BODY]`: 下書きを作って、ID を出す
-- [`scripts/release-latest-json.sh`](../scripts/release-latest-json.sh) `<TAG> <VERSION> <REPO> <APP> [BUNDLES]`: 下書きの `.sig` から `latest.json` を作る（`BUNDLES` は「出す形式が違うアプリ」の `bundles`）
+- [`scripts/release-latest-json.sh`](../scripts/release-latest-json.sh) `<TAG> <VERSION> <REPO> <APP> [BUNDLES]`: 下書きの `.sig` から `latest.json` を作る（`BUNDLES` は「出す形式」の `bundles`）
 - [`scripts/retry-transient.sh`](../scripts/retry-transient.sh) `<command> [args...]`: Maven の 429 など一時的な失敗のときのみ、待ってやり直す（既定は 5 回・合計約 10 分）（`tauri-build` が使う）
 
 ## 出したあとの確認
@@ -185,4 +176,4 @@ jobs:
 curl -sL https://github.com/3pino/<app>/releases/latest/download/latest.json | jq '.version, (.platforms | keys)'
 ```
 
-期待する版と、アプリが出す形式の platform（既定の 3 つなら 5 つ）が出れば、アプリはこの版を見つけられる。
+期待する版と、アプリが出す形式の platform（既定の 2 つなら 3 つ）が出れば、アプリはこの版を見つけられる。
