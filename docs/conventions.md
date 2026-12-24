@@ -120,13 +120,13 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 [check-rust](../scripts/check-rust.mjs) が、Linux の PC で動かす。CI の中では動かさない。
 
 - 対象: Ubuntu の job の `cargo clippy` と `cargo test`。`cargo` の手順が無い crate の `tauri build --no-bundle`（tauri-build の `desktop-check`）は `cargo check` にする。手順の `env` は渡さない。`runner.os == 'Linux'` 以外の `if` がある手順と、知らない引数のあるコマンドは動かさない
-- 範囲: push する変更が届く workspace のみ。`--workspace` は、変えた crate とそれを使う crate に絞る
-- 出力: `/dev/shm/check-push-rust-<uid>`（tmpfs。`CHECK_PUSH_RUST_DIR` で変える）のみに置く。tmpfs でなければ動かさない。1 つのリポジトリが 8 GiB を超えたら作り直し、合計が 24 GiB を超えたら、使っていない期間が長いリポジトリから削除する。空きメモリが 16 GiB 未満なら動かさない。ディスクに増えるのは、足りない依存 crate のソース（`CARGO_HOME`）
-- 隔離: build script と試験は bwrap の中で動かす。ファイルは読み取り専用で、ホーム・`/run`・`/tmp` は空、ネットワークは無い。オーナーのデータ・D-Bus・画面・動作中のアプリには届かない
-- 重さ: 同時に 1 つのみ（他の push は待つ）。低い優先度で、並列数は 6 まで
+- 範囲: push する変更が届く workspace のみを、CI と同じコマンドで検査する。届かない push は、他の検査を待たない
+- 出力: `/dev/shm/check-push-rust-<uid>`（tmpfs）のみに置く。tmpfs でなければ動かさない。1 つのリポジトリが 8 GiB を超えたら作り直し、合計が 24 GiB を超えたら、使っていない期間が長いリポジトリから削除する。空きメモリが 16 GiB 未満なら古い出力を削除し、それでも足りなければ動かさない。ディスクに増えるのは、足りない依存 crate のソース（`CARGO_HOME`）
+- 隔離: build script と試験は bwrap の中で動かす。ファイルは読み取り専用で、ホーム・`/run`・`/tmp` は空（それぞれ 4 GiB まで）、ネットワークは無い。出力のうち書けるのは、取り出したファイル（`.git` は除く）と `target` のみ。隔離の外は、置き場所のリンクをたどらず、git を fsmonitor と hook なしで動かす。オーナーのデータ・D-Bus・画面・動作中のアプリには届かない
+- 重さ: 同時に 1 つのみ（他の Rust の検査は 15 分まで待つ）。1 コマンドは 10 分まで。低い優先度で、並列数は 6 まで
 - 版: CI と同じ最新の stable が、clippy つきで入っていれば使う。無ければ、入っている中で最も新しい版を使い、結果に CI の版を出す。Rust は自動では入れない
 - tauri の `frontendDist` と `externalBin` は空の置き場所にする（`npm run build` はしない）
-- コンパイルエラー・clippy・試験の失敗は push を止める。ライブラリ不足など、コードと関係の無い理由では止めず、「Rust は未検査あり」と出す
+- コンパイルエラー・clippy・試験の失敗は push を止める。ライブラリ不足、時間切れ、CI と違う版による E0658 と知らない lint など、コードと関係の無い理由では止めず、「Rust は未検査あり」と出す
 - 止めるときは `CHECK_PUSH_RUST=0 git push`
 - Windows・Android 向けのコード（`cfg`）は検査されない
 

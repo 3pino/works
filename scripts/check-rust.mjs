@@ -1,15 +1,17 @@
 // The Rust part of check-push: runs the Linux clippy and tests of ci.yml on a commit, on this PC (no dependencies).
 //
-// - Only the workspaces (and crates) that the pushed changes can affect.
+// - Only the workspaces that the pushed changes can reach.
 // - Every output (checkout, target, temporary files) stays on a tmpfs: nothing compiled is written to a disk.
 //   Only the sources of missing crates are written to CARGO_HOME.
 // - Build scripts and tests run in a sandbox (bwrap): the file system is read-only, the home directories, /run and /tmp
 //   are empty, and there is no network, so they cannot reach the user's files, D-Bus, display or running programs.
+//   Of the outputs they can write only the checkout (not its .git) and the target. What runs outside the sandbox
+//   trusts nothing else there: links are not followed, and git runs without fsmonitor and hooks.
 // - A reason that has nothing to do with the code (a missing library, little memory, ...) skips the check and says so.
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism, homedir } from 'node:os';
-import { dirname, join, posix, relative, resolve, sep } from 'node:path';
+import { dirname, join, posix, resolve, sep } from 'node:path';
 import { CI_FILE, checkOut, commandLines, isRelevant, parseYaml } from './check-push.mjs';
 
 const GIB = 1024 ** 3;
@@ -19,8 +21,10 @@ export const LIMIT = 24 * GIB;
 const REPOSITORY_LIMIT = 8 * GIB;
 /** Memory and tmpfs space that must be free to start. */
 const MIN_FREE = 16 * GIB;
-const TIMEOUT_MINUTES = 40;
-const LOCK_WAIT_SECONDS = 3600;
+/** The size of each tmpfs of the sandbox (/tmp, the empty home, ...). */
+const SANDBOX_TMP = 4 * GIB;
+const TIMEOUT_MINUTES = 10;
+const LOCK_WAIT_SECONDS = 15 * 60;
 const TMPFS_MAGIC = 0x01021994;
 const TARGET = 'x86_64-unknown-linux-gnu';
 
@@ -95,103 +99,93 @@ export function rustSteps(workflow) {
   return { commands: all, diffs, unknown };
 }
 
-// ---- which crates ----------------------------------------------------------------------------------------------------
+// ---- what the changes reach ------------------------------------------------------------------------------------------
 
 const under = (file, dir) => dir === '' || file === dir || file.startsWith(`${dir}/`);
+const parent = (file) => (posix.dirname(file) === '.' ? '' : posix.dirname(file));
 
 /**
- * The command narrowed to the crates the changes can affect, or null when they cannot affect it.
- * `workspace` = { root, packages: [{ name, dir, member, deps: [name], includes: [file] }] }, paths relative to the repository.
- * `changed` = null: everything.
+ * The directories of the crates a manifest's workspace can build: the packages beside and below it, and those they
+ * reach by `path =`. `files` = the files of the commit, `read(file)` = its text.
  */
-export function affected(command, changed, workspace) {
-  if (changed === null) return command;
-  const { root, packages } = workspace;
-  const global = (f) =>
-    f === CI_FILE ||
-    f === posix.join(root, 'Cargo.toml') ||
-    f === posix.join(root, 'Cargo.lock') ||
-    /(^|\/)(\.cargo\/[^/]+|rust-toolchain(\.toml)?)$/.test(f);
-  const touched = new Set();
-  let everything = false;
-  for (const file of changed) {
-    if (global(file)) everything = true;
-    for (const p of packages) if (p.includes.includes(file)) touched.add(p.name);
-    // Kotlin and Swift of the plugins, and documents and images, do not reach cargo
-    if (!isRelevant(file)) continue;
-    const owner = packages.filter((p) => under(file, p.dir)).sort((a, b) => b.dir.length - a.dir.length)[0];
-    if (owner && !/(^|\/)(android|ios)\//.test(owner.dir ? file.slice(owner.dir.length + 1) : file)) touched.add(owner.name);
-  }
-  if (everything) return command;
-  if (touched.size === 0) return null;
-  if (!command.args.includes('--workspace')) return command;
-  if (packages.some((p) => !p.member && touched.has(p.name))) return command;
-  // the crates that depend on a changed one
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const p of packages) {
-      if (!touched.has(p.name) && p.deps.some((d) => touched.has(d))) {
-        touched.add(p.name);
-        grew = true;
-      }
-    }
-  }
-  const names = packages.filter((p) => p.member && touched.has(p.name)).map((p) => p.name).sort();
-  if (names.length === packages.filter((p) => p.member).length) return command;
-  return { ...command, args: command.args.flatMap((a) => (a === '--workspace' ? names.flatMap((n) => ['-p', n]) : [a])) };
-}
-
-function rustFiles(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    if (e.isDirectory()) return e.name === 'target' || e.name === 'node_modules' || e.name === '.git' ? [] : rustFiles(join(dir, e.name));
-    return e.name.endsWith('.rs') ? [join(dir, e.name)] : [];
-  });
-}
-
-/** The workspace of a manifest: its members, and the local crates they depend on. */
-function readWorkspace(tree, manifest, cargo) {
-  const rel = (p) => relative(tree, p).split(sep).join('/');
-  const metadata = (m) => JSON.parse(cargo(['metadata', '--no-deps', '--offline', '--format-version', '1', '--manifest-path', m]));
-  const first = metadata(join(tree, manifest));
-  const found = new Map();
-  const queue = [];
-  const add = (p, member) => {
-    const dir = rel(dirname(p.manifest_path));
-    if (found.has(dir)) return;
-    const local = p.dependencies.filter((d) => d.path && !rel(d.path).startsWith('..'));
-    found.set(dir, { name: p.name, dir, member, deps: local.map((d) => d.name), includes: [] });
-    queue.push(...local.map((d) => d.path));
-  };
-  for (const p of first.packages) add(p, true);
+export function crateDirs(manifest, files, read) {
+  const manifests = new Set(files.filter((f) => posix.basename(f) === 'Cargo.toml'));
+  const queue = [...manifests].filter((f) => under(f, parent(manifest)));
+  const seen = new Set();
+  const dirs = [];
   while (queue.length > 0) {
-    const path = queue.pop();
-    if (found.has(rel(path))) continue;
-    const p = metadata(join(path, 'Cargo.toml')).packages.find((x) => dirname(x.manifest_path) === path);
-    if (p) add(p, false);
-  }
-  for (const p of found.values()) {
-    for (const file of rustFiles(join(tree, p.dir))) {
-      for (const [, target] of readFileSync(file, 'utf8').matchAll(/\binclude(?:_str|_bytes)?!\(\s*"([^"]+)"/g)) {
-        p.includes.push(rel(resolve(dirname(file), target)));
-      }
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const text = read(file);
+    if (/^\[package\]/m.test(text)) dirs.push(parent(file));
+    for (const [, path] of text.matchAll(/\bpath\s*=\s*"([^"]+)"/g)) {
+      const target = posix.join(parent(file), path, 'Cargo.toml');
+      if (manifests.has(target)) queue.push(target);
     }
   }
-  return { root: rel(first.workspace_root), packages: [...found.values()] };
+  return dirs;
+}
+
+/**
+ * The files outside their own directory that Rust sources name (`include_str!("../...")` and the like):
+ * [{ crate, target }]. `lines` = [[file, line]] of the sources that hold such a literal.
+ */
+export function outsideFiles(lines, crates) {
+  const out = [];
+  for (const [file, line] of lines) {
+    const crate = crates.filter((d) => under(file, d)).sort((a, b) => b.length - a.length)[0];
+    if (crate === undefined) continue;
+    for (const [, literal] of line.matchAll(/"(\/?\.\.\/[^"]*)"/g)) {
+      // "/.." follows env!("CARGO_MANIFEST_DIR")
+      out.push({ crate, target: posix.join(literal.startsWith('/') ? crate : parent(file), literal) });
+    }
+  }
+  return out;
+}
+
+/** Whether the changes (null: everything) can change what cargo does with a manifest. */
+export function reaches(manifest, changed, crates, outside) {
+  if (changed === null) return true;
+  const base = parent(manifest);
+  return changed.some(
+    (f) =>
+      f === CI_FILE ||
+      f === posix.join(base, 'Cargo.toml') ||
+      f === posix.join(base, 'Cargo.lock') ||
+      /(^|\/)(\.cargo\/[^/]+|rust-toolchain(\.toml)?)$/.test(f) ||
+      outside.some((o) => o.target === f && crates.includes(o.crate)) ||
+      // Kotlin and Swift of the plugins, and documents and images, do not reach cargo
+      (isRelevant(f) && crates.some((d) => under(f, d) && !/(^|\/)(android|ios)\//.test(d ? f.slice(d.length + 1) : f))),
+  );
 }
 
 // ---- the failures that are not the code's ----------------------------------------------------------------------------
 
-/** Why a failed cargo run says nothing about the code, or null. */
-export function environmentReason(output) {
+/**
+ * Why a failed cargo run says nothing about the code, or null. `otherVersion`: the Rust used here is not known to be
+ * the CI's.
+ */
+export function environmentReason(output, { otherVersion = false } = {}) {
   const text = output.replace(/\x1b\[[0-9;]*m/g, '');
   let m;
+  if (/^bwrap: /.test(text)) return `隔離を始められません（${text.split('\n')[0].slice(0, 200)}）`;
   if ((m = /The system library `([^`]+)` required by/.exec(text))) return `この PC にライブラリ ${m[1]} がありません`;
   if ((m = /(?:unable to find library|cannot find) -l(\S+)/.exec(text))) return `この PC にライブラリ ${m[1]} がありません`;
-  if (/pkg-config.*(could not be run|command could not be found)|failed to find tool|is `cmake` not installed/i.test(text)) return 'この PC にビルドの道具がありません';
+  if (/pkg-config.*(could not be run|command could not be found)|failed to find tool|is `cmake` not installed|linker `[^`]+` not found|Unable to find libclang|Could not find `protoc`/i.test(text)) {
+    return 'この PC にビルドの道具がありません';
+  }
   if (/No space left on device/.test(text)) return '出力を置く tmpfs がいっぱいです';
   if (/signal: 9\b|SIGKILL/.test(text)) return 'コンパイラが強制終了されました（メモリ不足）';
   if (/requires rustc [\d.]+ or newer|is not supported by the following packages?:|requires a newer version of Cargo/i.test(text)) return 'この PC の Rust が古い版です';
   if ((m = /^.*Read-only file system.*$/m.exec(text))) return `隔離した環境では書けない場所が必要です（${m[0].trim().slice(0, 300)}）`;
+  if (/failed to lookup address information|Temporary failure in name resolution/.test(text)) return '隔離した環境にはネットワークがありません';
+  if (otherVersion) {
+    const errors = text.split('\n').filter((l) => /^error(\[E\d+\])?: /.test(l) && !/^error: (could not compile|aborting due)/.test(l));
+    if (errors.length > 0 && errors.every((l) => /^error\[E0658\]|unknown lint|lint expectation is unfulfilled/.test(l))) {
+      return 'この PC の Rust が CI と違う版です';
+    }
+  }
   return null;
 }
 
@@ -199,10 +193,10 @@ export function environmentReason(output) {
 export function fetchReason(output) {
   return /Couldn't resolve|Could not resolve|failed to (download|connect)|network|timed out|Connection (reset|refused)|SSL|spurious/i.test(output)
     ? '依存 crate を取得できません（ネットワーク）'
-    : null;
+    : environmentReason(output);
 }
 
-// ---- the machine -----------------------------------------------------------------------------------------------------
+// ---- the outputs -----------------------------------------------------------------------------------------------------
 
 const onTmpfs = (path) => {
   try {
@@ -212,19 +206,63 @@ const onTmpfs = (path) => {
   }
 };
 
-/** The directory for all outputs, on a tmpfs, or null. */
-export function outputRoot(env) {
-  const root = resolve(env.CHECK_PUSH_RUST_DIR || `/dev/shm/check-push-rust-${process.getuid()}`);
-  let parent = root;
-  while (!existsSync(parent)) parent = dirname(parent);
-  if (!onTmpfs(parent)) return null;
+const stat = (path) => lstatSync(path, { throwIfNoEntry: false });
+
+/** The directory for all outputs, a real directory of this user on a tmpfs, or null. */
+export function outputRoot(root) {
+  let existing = root;
+  while (!stat(existing)) existing = dirname(existing);
+  if (stat(existing).isSymbolicLink() || !onTmpfs(existing)) return null;
   mkdirSync(root, { recursive: true, mode: 0o700 });
-  return onTmpfs(root) && statSync(root).uid === process.getuid() ? realpathSync(root) : null;
+  const found = stat(root);
+  return found.isDirectory() && found.uid === process.getuid() && onTmpfs(root) ? realpathSync(root) : null;
 }
 
-function freeMemory() {
+/** Removes a directory of the outputs, giving back the permissions that a test or overlayfs took. Follows no links. */
+export function removeOutputs(path) {
+  const open = (dir) => {
+    chmodSync(dir, (lstatSync(dir).mode & 0o7777) | 0o700);
+    for (const e of readdirSync(dir, { withFileTypes: true })) if (e.isDirectory()) open(join(dir, e.name));
+  };
+  if (stat(path)?.isDirectory()) open(path);
+  rmSync(path, { recursive: true, force: true });
+}
+
+const DIRECTORIES = ['tree', 'tree/.git', 'target', 'overlay', 'overlay/registry', 'overlay/registry.work', 'overlay/git', 'overlay/git.work'];
+
+/**
+ * A repository's directory, ready for use outside the sandbox: none of its parts is a link (or anything but what it
+ * should be), else it starts again from nothing.
+ */
+export function prepare(dir) {
+  const is = (path, kind) => !stat(path) || stat(path)[kind]();
+  if (!is(dir, 'isDirectory') || !DIRECTORIES.every((d) => is(join(dir, d), 'isDirectory')) || !is(join(dir, 'used'), 'isFile')) {
+    removeOutputs(dir);
+  }
+  mkdirSync(join(dir, 'target'), { recursive: true });
+  writeFileSync(join(dir, 'used'), '');
+}
+
+/** Checks out `commit` in the repository's tree. A tree that cannot be (an index.lock left behind) is made anew. */
+export function freshTree(source, dir, commit, env) {
+  const tree = join(dir, 'tree');
+  try {
+    checkOut(source, tree, commit, env, []);
+  } catch {
+    removeOutputs(tree);
+    checkOut(source, tree, commit, env, []);
+  }
+  return tree;
+}
+
+/** git in the tree after the sandbox has written it: nothing in there may make git run a program. */
+export const treeGit = (tree, args, env) =>
+  output('git', ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: tree, env });
+
+function freeSpace(root) {
   const m = /^MemAvailable:\s+(\d+) kB/m.exec(readFileSync('/proc/meminfo', 'utf8'));
-  return m ? Number(m[1]) * 1024 : Infinity;
+  const tmpfs = statfsSync(root);
+  return Math.min(m ? Number(m[1]) * 1024 : Infinity, tmpfs.bavail * tmpfs.bsize);
 }
 
 const size = (path) => {
@@ -236,25 +274,21 @@ const size = (path) => {
   }
 };
 
-/** overlayfs leaves a directory without any permission in its work directory, which would stop the removal. */
-function removeOutputs(dir) {
-  for (const source of ['registry', 'git']) {
-    const work = join(dir, 'overlay', `${source}.work`, 'work');
-    if (existsSync(work)) chmodSync(work, 0o700);
-  }
-  rmSync(dir, { recursive: true, force: true });
+/** The directories of the repositories in `root`, the one used the longest ago first and `keep` last. */
+function repositories(root, keep) {
+  return readdirSync(root, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => {
+      const dir = join(root, e.name);
+      return { dir, used: dir === keep ? Infinity : (stat(join(dir, 'used'))?.mtimeMs ?? 0) };
+    })
+    .sort((a, b) => a.used - b.used)
+    .map((e) => e.dir);
 }
 
 /** Removes the outputs of the repositories used the longest ago until all fit in `limit`. `keep` goes last. */
 export function evict(root, keep, limit = LIMIT, measure = size) {
-  const entries = readdirSync(root, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => {
-      const dir = join(root, e.name);
-      const stamp = join(dir, 'used');
-      return { dir, bytes: measure(dir), used: dir === keep ? Infinity : existsSync(stamp) ? statSync(stamp).mtimeMs : 0 };
-    })
-    .sort((a, b) => a.used - b.used);
+  const entries = repositories(root, keep).map((dir) => ({ dir, bytes: measure(dir) }));
   let total = entries.reduce((sum, e) => sum + e.bytes, 0);
   for (const e of entries) {
     if (total <= limit) break;
@@ -262,6 +296,15 @@ export function evict(root, keep, limit = LIMIT, measure = size) {
     total -= e.bytes;
   }
   return total;
+}
+
+/** Removes the outputs of other repositories, the oldest first, until `enough()`. Returns whether it is. */
+export function makeRoom(root, keep, enough) {
+  for (const dir of repositories(root, keep)) {
+    if (dir === keep || enough()) break;
+    removeOutputs(dir);
+  }
+  return enough();
 }
 
 /**
@@ -322,50 +365,57 @@ function installedToolchains(env, rustupHome) {
 /** The version of the latest stable Rust (what `dtolnay/rust-toolchain@stable` installs), or null. */
 function latestStable(root) {
   const file = join(root, 'stable-version');
-  if (existsSync(file) && Date.now() - statSync(file).mtimeMs < 6 * 3600_000) return readFileSync(file, 'utf8');
+  const known = stat(file)?.isFile() ? statSync(file).mtimeMs : null;
+  if (known !== null && Date.now() - known < 6 * 3600_000) return readFileSync(file, 'utf8');
   try {
     const manifest = output('curl', ['-fsSL', '-m', '15', 'https://static.rust-lang.org/dist/channel-rust-stable.toml']);
     const version = /\[pkg\.rustc\]\s*\nversion = "([\d.]+)/.exec(manifest)?.[1] ?? null;
     if (version) writeFileSync(file, version);
     return version;
   } catch {
-    return null;
+    return known === null ? null : readFileSync(file, 'utf8');
   }
 }
 
 // ---- running ---------------------------------------------------------------------------------------------------------
 
 /**
- * The arguments of bwrap: the system read-only, the user's places empty, no network, only `writable` of the real disk
- * and memory can be written. `/` is a new directory of the user rather than a bind of the real one: the real root
- * would appear owned by nobody, which code that checks the owners of parent directories (dev-ipc) rejects.
+ * The arguments of bwrap: the system read-only, the user's places empty, no network. Of the outputs in `dir` only the
+ * checkout (with a read-only .git) and the target are there and can be written. `/` is a new directory of the user
+ * rather than a bind of the real one: the real root would appear owned by nobody, which code that checks the owners of
+ * parent directories (dev-ipc) rejects.
  */
-export function sandbox({ writable, cargoHome, rustupHome, env }) {
+export function sandbox({ dir, cargoHome, rustupHome, env }) {
   const args = ['--unshare-all', '--die-with-parent', '--new-session'];
   const empty = ['home', 'root', 'run', 'tmp', 'mnt', 'media'];
+  const tmpfs = (path) => args.push('--size', String(SANDBOX_TMP), '--tmpfs', path);
   for (const e of readdirSync('/', { withFileTypes: true })) {
     if (e.name === 'dev' || e.name === 'proc' || empty.includes(e.name)) continue;
     if (e.isSymbolicLink()) args.push('--symlink', readlinkSync(`/${e.name}`), `/${e.name}`);
     else if (e.isDirectory()) args.push('--ro-bind-try', `/${e.name}`, `/${e.name}`);
   }
   args.push('--dev', '/dev', '--proc', '/proc');
-  for (const name of empty) args.push('--tmpfs', `/${name}`);
-  for (const dir of ['/var/tmp', homedir()]) if (existsSync(dir)) args.push('--tmpfs', realpathSync(dir));
-  for (const dir of [rustupHome, join(cargoHome, 'bin'), join(cargoHome, 'config.toml')]) {
-    if (existsSync(dir)) args.push('--ro-bind', realpathSync(dir), dir);
+  tmpfs('/dev/shm');
+  for (const name of empty) tmpfs(`/${name}`);
+  for (const path of ['/var/tmp', homedir()]) if (existsSync(path)) tmpfs(realpathSync(path));
+  for (const path of [rustupHome, join(cargoHome, 'bin'), join(cargoHome, 'config.toml')]) {
+    if (existsSync(path)) args.push('--ro-bind', realpathSync(path), path);
   }
   // The sources of the crates: build scripts of tauri plugins write into them. The writes go to an overlay kept beside
   // the target (cargo does not run those build scripts again), never to the real CARGO_HOME.
   for (const source of ['registry', 'git']) {
-    const dir = join(cargoHome, source);
-    if (!existsSync(dir)) continue;
-    const upper = join(writable, 'overlay', source);
-    const work = join(writable, 'overlay', `${source}.work`);
+    const path = join(cargoHome, source);
+    if (!existsSync(path)) continue;
+    const upper = join(dir, 'overlay', source);
+    const work = join(dir, 'overlay', `${source}.work`);
     mkdirSync(upper, { recursive: true });
     mkdirSync(work, { recursive: true });
-    args.push('--overlay-src', realpathSync(dir), '--overlay', upper, work, dir);
+    args.push('--overlay-src', realpathSync(path), '--overlay', upper, work, path);
   }
-  args.push('--bind', writable, writable, '--clearenv', '--dir', '/tmp/home', '--perms', '0700', '--dir', '/tmp/run');
+  const tree = join(dir, 'tree');
+  args.push('--bind', tree, tree, '--ro-bind', join(tree, '.git'), join(tree, '.git'));
+  args.push('--bind', join(dir, 'target'), join(dir, 'target'), '--remount-ro', '/');
+  args.push('--clearenv', '--dir', '/tmp/home', '--perms', '0700', '--dir', '/tmp/run');
   for (const [k, v] of Object.entries(env)) args.push('--setenv', k, v);
   return args;
 }
@@ -422,92 +472,102 @@ export function placeholders(tree, files) {
 const label = (c) => `cargo ${c.tool} ${c.args.join(' ')}${c.manifest === 'Cargo.toml' ? '' : `（${posix.dirname(c.manifest)}）`}`;
 
 /**
- * Checks the Rust of one commit. `changed` (null: everything) narrows the workspaces and crates.
- * Resolves to { ran, failures: [{ label, output }], skipped: [reason], toolchain } (toolchain: what was used, or null).
+ * What a commit's changes call for: { todo: [command], diffs, unknown: [line], files }, or null when nothing of Rust is
+ * reached. Reads the repository only, so that a push without Rust neither waits for the lock nor needs memory.
  */
-export async function checkRust({ source, name, commit, changed, env, log = (line) => console.error(line) }) {
+export function planRust({ source, commit, changed, env }) {
+  const git = (...args) => output('git', ['--git-dir', source.commonDir, '-c', 'core.quotePath=false', ...args], { env });
+  let ci;
+  try {
+    ci = git('show', `${commit}:${CI_FILE}`);
+  } catch {
+    return null;
+  }
+  const { commands, diffs, unknown } = rustSteps(parseYaml(ci));
+  if (commands.length === 0 && unknown.length === 0) return null;
+  const files = git('ls-tree', '-r', '--name-only', '-z', commit).split('\0').filter(Boolean);
+  let lines = [];
+  try {
+    lines = git('grep', '-I', '--no-color', '-E', '"/?\\.\\./', commit, '--', '*.rs')
+      .split('\n')
+      .map((l) => /^[^:]+:([^:]+):(.*)$/.exec(l))
+      .filter(Boolean)
+      .map((m) => [m[1], m[2]]);
+  } catch {
+    // git grep fails when nothing matches
+  }
+  const read = (file) => git('show', `${commit}:${file}`);
+  const reached = (manifest) => {
+    const crates = crateDirs(manifest, files, read);
+    return reaches(manifest, changed, crates, outsideFiles(lines, crates));
+  };
+  const todo = commands.filter((c) => {
+    if (!files.includes(c.manifest)) return false;
+    // generated files that are checked after the tests of the job
+    const generated = changed !== null && diffs.some((d) => d.job === c.job && d.paths.some((p) => changed.includes(p)));
+    return (c.tool === 'test' && generated) || reached(c.manifest);
+  });
+  const others = unknown.length > 0 && (todo.length > 0 || reached('Cargo.toml')) ? unknown : [];
+  return todo.length === 0 && others.length === 0 ? null : { todo, diffs, unknown: others, files };
+}
+
+/**
+ * Checks the Rust of one commit. `changed` (null: everything) decides which workspaces are checked; `root` holds the
+ * outputs. Resolves to { ran, failures: [{ label, output }], skipped: [reason], toolchain } (toolchain: what was used).
+ */
+export async function checkRust({ source, name, commit, changed, env, log = (line) => console.error(line), root = `/dev/shm/check-push-rust-${process.getuid?.()}` }) {
   const result = { ran: 0, failures: [], skipped: [], toolchain: null };
   const skip = (reason) => {
     result.skipped.push(reason);
     return result;
   };
+  // the check itself broke (not a failure of cargo): say so, and do not stop the push
+  const broken = (e) => skip(`Rust の検査を実行できません: ${e.stderr?.toString().trim() || e.message}`);
   if (process.env.GITHUB_ACTIONS) return result;
-  if (changed !== null && !changed.some(isRelevant)) return result;
-  let ci;
+  let release;
+  let umask;
   try {
-    ci = output('git', ['--git-dir', source.commonDir, 'show', `${commit}:${CI_FILE}`], { env });
-  } catch {
-    return result;
-  }
-  const { commands, diffs, unknown } = rustSteps(parseYaml(ci));
-  if (commands.length === 0 && unknown.length === 0) return result;
-  if (env.CHECK_PUSH_RUST === '0') return skip('CHECK_PUSH_RUST=0 が指定されています');
-  if (process.platform !== 'linux') return skip('Linux 以外では動かしません');
-
-  const root = outputRoot(env);
-  if (!root) return skip('出力を置く場所が tmpfs ではありません');
-  const cargoHome = env.CARGO_HOME || join(homedir(), '.cargo');
-  const rustupHome = env.RUSTUP_HOME || join(homedir(), '.rustup');
-  try {
-    output('bwrap', ['--unshare-all', '--ro-bind', '/', '/', 'true']);
-  } catch {
-    return skip('隔離に使う bwrap が使えません');
-  }
-
-  const release = await lock(join(root, 'lock'), () => log('別の Rust の検査が終わるのを待っています'));
-  if (!release) return skip('別の Rust の検査が終わりません');
-  // CI's umask: tests check the permissions of the directories and files they make
-  const umask = process.umask(0o022);
-  try {
-    const dir = join(root, name);
-    if (existsSync(dir) && size(dir) > REPOSITORY_LIMIT) removeOutputs(dir);
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'used'), '');
-    evict(root, dir);
-    if (freeMemory() < MIN_FREE || statfsSync(root).bavail * statfsSync(root).bsize < MIN_FREE) {
-      return skip(`空きメモリが ${MIN_FREE / GIB} GiB 未満です`);
-    }
-
-    const tree = join(dir, 'tree');
-    checkOut(source, tree, commit, env);
-    const files = output('git', ['ls-files', '-z'], { cwd: tree, env }).split('\0').filter(Boolean);
-    const present = commands.filter((c) => files.includes(c.manifest));
-    if (present.length === 0) return result;
-
-    let toolchain;
-    let latest;
-    try {
-      latest = latestStable(root);
-      toolchain = chooseToolchain(installedToolchains(env, rustupHome), latest);
-    } catch {
-      toolchain = null;
-    }
-    if (!toolchain) return skip('clippy の入った Rust がありません（rustup component add clippy）');
-    const outside = { ...env, RUSTUP_TOOLCHAIN: toolchain.name, RUSTUP_AUTO_INSTALL: '0', CARGO_TARGET_DIR: join(dir, 'target') };
-    const cargo = (args) => output('cargo', args, { cwd: tree, env: outside });
-
-    // which crates the changes can affect
-    const workspaces = new Map();
-    const todo = [];
-    for (const command of present) {
-      if (!workspaces.has(command.manifest)) {
-        try {
-          workspaces.set(command.manifest, readWorkspace(tree, command.manifest, cargo));
-        } catch (e) {
-          workspaces.set(command.manifest, null);
-          result.failures.push({ label: `cargo metadata（${command.manifest}）`, output: `${e.stderr ?? e.message}` });
-        }
-      }
-      const workspace = workspaces.get(command.manifest);
-      const narrowed = workspace && affected(command, changed, workspace);
-      if (narrowed) todo.push(narrowed);
-    }
+    const plan = planRust({ source, commit, changed, env });
+    if (!plan) return result;
+    const { todo, diffs, files } = plan;
+    for (const line of plan.unknown) result.skipped.push(`対応していないコマンドです: ${line}`);
     if (todo.length === 0) return result;
-    result.toolchain = latest && latest !== toolchain.version ? `${toolchain.version}。CI は ${latest}` : toolchain.version;
-    for (const line of unknown) result.skipped.push(`対応していないコマンドです: ${line}`);
+    if (env.CHECK_PUSH_RUST === '0') return skip('CHECK_PUSH_RUST=0 が指定されています');
+    if (process.platform !== 'linux') return skip('Linux 以外では動かしません');
+
+    const base = outputRoot(root);
+    if (!base) return skip('出力を置く場所が tmpfs ではありません');
+    const cargoHome = env.CARGO_HOME || join(homedir(), '.cargo');
+    const rustupHome = env.RUSTUP_HOME || join(homedir(), '.rustup');
+    try {
+      output('bwrap', ['--unshare-all', '--ro-bind', '/', '/', 'true']);
+    } catch {
+      return skip('隔離に使う bwrap が使えません');
+    }
+
+    release = await lock(join(base, 'lock'), () => log('別の Rust の検査が終わるのを待っています'));
+    if (!release) return skip(`別の Rust の検査が ${LOCK_WAIT_SECONDS / 60} 分で終わりません`);
+    // CI's umask: tests check the permissions of the directories and files they make
+    umask = process.umask(0o022);
+
+    const dir = join(base, name);
+    if (stat(dir)?.isDirectory() && size(dir) > REPOSITORY_LIMIT) removeOutputs(dir);
+    prepare(dir);
+    evict(base, dir);
+    // this repository's outputs are used again, so they count as room for them
+    const own = size(dir);
+    if (!makeRoom(base, dir, () => freeSpace(base) + own >= MIN_FREE)) return skip(`空きメモリが ${MIN_FREE / GIB} GiB 未満です`);
+    const tree = freshTree(source, dir, commit, env);
+
+    const latest = latestStable(base);
+    const toolchain = chooseToolchain(installedToolchains(env, rustupHome), latest);
+    if (!toolchain) return skip('clippy の入った Rust がありません（rustup component add clippy）');
+    const otherVersion = latest !== toolchain.version;
+    result.toolchain = latest && otherVersion ? `${toolchain.version}。CI は ${latest}` : toolchain.version;
     log(`Rust の検査を始めます（${result.toolchain}）`);
 
     // the sources of missing crates, outside the sandbox (cargo fetch runs no code of them)
+    const outside = { ...env, RUSTUP_TOOLCHAIN: toolchain.name, RUSTUP_AUTO_INSTALL: '0' };
     const unfetched = new Set();
     for (const manifest of new Set(todo.map((c) => c.manifest))) {
       const locked = todo.some((c) => c.manifest === manifest && c.args.includes('--locked'));
@@ -540,7 +600,7 @@ export async function checkRust({ source, name, commit, changed, env, log = (lin
       CARGO_PROFILE_TEST_DEBUG: '0',
       CARGO_NET_OFFLINE: 'true',
     };
-    const box = sandbox({ writable: dir, cargoHome, rustupHome, env: inside });
+    const box = sandbox({ dir, cargoHome, rustupHome, env: inside });
     const tested = new Set();
     // clippy (and check) first: they report compile errors soonest
     for (const command of [...todo].sort((a, b) => (a.tool === 'test') - (b.tool === 'test'))) {
@@ -552,27 +612,26 @@ export async function checkRust({ source, name, commit, changed, env, log = (lin
         if (command.tool === 'test') tested.add(command.job);
         continue;
       }
-      const reason = ran.timedOut ? `${TIMEOUT_MINUTES} 分で終わりません` : environmentReason(ran.output);
+      const reason = ran.timedOut ? `${TIMEOUT_MINUTES} 分で終わりません` : environmentReason(ran.output, { otherVersion });
       if (reason) result.skipped.push(`${label(command)}: ${reason}`);
       else result.failures.push({ label: label(command), output: ran.output });
     }
     // generated files that must be committed (written by the tests)
     for (const diff of diffs.filter((d) => tested.has(d.job))) {
       try {
-        output('git', ['diff', '--exit-code', '--stat', '--', ...diff.paths], { cwd: tree, env });
+        treeGit(tree, ['diff', '--no-ext-diff', '--no-textconv', '--exit-code', '--stat', '--', ...diff.paths], env);
         result.ran++;
       } catch (e) {
         result.failures.push({ label: `git diff --exit-code ${diff.paths.join(' ')}`, output: `試験が書き直したファイルがコミットされていません\n${e.stdout}` });
       }
     }
-    evict(root, dir);
+    evict(base, dir);
     return result;
   } catch (e) {
-    // the check itself broke (not a failure of cargo): say so, and do not stop the push
-    return skip(`Rust の検査を実行できません: ${e.stderr?.toString().trim() || e.message}`);
+    return broken(e);
   } finally {
-    process.umask(umask);
-    await release();
+    if (umask !== undefined) process.umask(umask);
+    await release?.();
   }
 }
 

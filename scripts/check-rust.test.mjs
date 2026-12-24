@@ -1,18 +1,55 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import './check-push.mjs';
-import { affected, chooseToolchain, environmentReason, evict, fetchReason, lock, placeholders, rustSteps, sandbox } from './check-rust.mjs';
-import { parseYaml } from './check-push.mjs';
+import {
+  checkRust,
+  chooseToolchain,
+  crateDirs,
+  environmentReason,
+  evict,
+  fetchReason,
+  freshTree,
+  lock,
+  makeRoom,
+  outputRoot,
+  outsideFiles,
+  placeholders,
+  prepare,
+  reaches,
+  removeOutputs,
+  rustSteps,
+  sandbox,
+  treeGit,
+} from './check-rust.mjs';
+import { cleanEnv, parseYaml } from './check-push.mjs';
 
 const temp = (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'check-rust-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => removeOutputs(dir));
   return dir;
 };
+
+const write = (dir, file, text = '') => {
+  mkdirSync(join(dir, file, '..'), { recursive: true });
+  writeFileSync(join(dir, file), text);
+};
+
+/** A repository with one commit of `files`, as checkRust's `source`. */
+function repository(t, files) {
+  const dir = join(temp(t), 'repo');
+  const env = { ...cleanEnv(process.env), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir, env, encoding: 'utf8' }).trim();
+  mkdirSync(dir);
+  git('init', '-q');
+  for (const [file, text] of Object.entries(files)) write(dir, file, text);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'first');
+  return { dir, env, git, source: { commonDir: join(dir, '.git'), origin: null }, commit: git('rev-parse', 'HEAD') };
+}
 
 test('ci.yml: clippy and tests of the Linux jobs, tauri build --no-bundle as cargo check', () => {
   const { commands, diffs, unknown } = rustSteps(
@@ -71,19 +108,46 @@ jobs:
   assert.deepEqual(unknown, ['cargo test -- --ignored']);
 });
 
-test('only the crates the changes can affect', () => {
-  const crate = (name, deps = [], extra = {}) => ({ name, dir: `crates/${name}`, member: true, deps, includes: [], ...extra });
-  const workspace = { root: '', packages: [crate('base'), crate('mid', ['base']), crate('top', ['mid'], { includes: ['docs/top.md'] }), crate('other')] };
-  const command = { tool: 'test', args: ['--workspace'], manifest: 'Cargo.toml' };
-  const args = (changed) => affected(command, changed, workspace)?.args.join(' ') ?? null;
-  assert.equal(args(['crates/mid/src/lib.rs']), '-p mid -p top');
-  assert.equal(args(['crates/other/tests/data.json']), '-p other');
-  assert.equal(args(['docs/top.md']), '-p top');
-  assert.equal(args(['crates/base/src/lib.rs']), '-p base -p mid -p top');
-  assert.equal(args(['Cargo.lock']), '--workspace');
-  assert.equal(args(['.github/workflows/ci.yml']), '--workspace');
-  assert.equal(args(null), '--workspace');
-  assert.equal(args(['web/a.ts', 'README.md', 'crates/mid/README.md', 'crates/mid/android/A.kt']), null);
+test('only the workspaces the changes reach', () => {
+  const manifests = {
+    'core/Cargo.toml': '[package]\nname = "core"',
+    'tool/src-tauri/Cargo.toml': '[package]\nname = "tool"\n[dependencies]\ncore = { path = "../../core" }\n[workspace]',
+    'other/Cargo.toml': '[package]\nname = "other"',
+  };
+  const crates = crateDirs('tool/src-tauri/Cargo.toml', Object.keys(manifests), (f) => manifests[f]);
+  assert.deepEqual(crates.sort(), ['core', 'tool/src-tauri']);
+  // a virtual manifest is not a crate: the files beside it reach nothing
+  const root = { 'Cargo.toml': '[workspace]\nmembers = ["crates/a"]', 'crates/a/Cargo.toml': '[package]' };
+  assert.deepEqual(crateDirs('Cargo.toml', Object.keys(root), (f) => root[f]), ['crates/a']);
+
+  const outside = outsideFiles(
+    [
+      ['core/src/lib.rs', 'include_str!("../../docs/a.md")'],
+      ['tool/src-tauri/src/a.rs', 'concat!(env!("CARGO_MANIFEST_DIR"), "/../b.json")'],
+    ],
+    crates,
+  );
+  const reached = (...changed) => reaches('tool/src-tauri/Cargo.toml', changed, crates, outside);
+  for (const file of ['core/src/lib.rs', 'tool/src-tauri/tests/data.json', 'docs/a.md', 'tool/b.json', 'tool/src-tauri/Cargo.lock', '.github/workflows/ci.yml']) {
+    assert.ok(reached('web/a.ts', file), file);
+  }
+  for (const file of ['web/a.ts', 'other/src/lib.rs', 'README.md', 'core/README.md', 'core/android/A.kt']) assert.ok(!reached(file), file);
+  assert.ok(reaches('Cargo.toml', null, [], []));
+});
+
+test('a workflow with only unsupported cargo steps is reported as unchecked, a push without Rust is not', async (t) => {
+  const { source, commit, env } = repository(t, {
+    '.github/workflows/ci.yml': 'jobs:\n  a:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: cargo test -- --ignored\n',
+    'Cargo.toml': '[package]\nname = "a"\n',
+    'src/lib.rs': '',
+    'web/a.ts': '',
+  });
+  const actions = process.env.GITHUB_ACTIONS;
+  delete process.env.GITHUB_ACTIONS;
+  t.after(() => actions !== undefined && (process.env.GITHUB_ACTIONS = actions));
+  const check = (changed) => checkRust({ source, name: 'a', commit, changed, env, root: join(temp(t), 'out') });
+  assert.deepEqual((await check(['src/lib.rs'])).skipped, ['対応していないコマンドです: cargo test -- --ignored']);
+  assert.deepEqual((await check(['docs/a.md'])).skipped, []);
 });
 
 test('reasons that are not the code', () => {
@@ -93,6 +157,13 @@ test('reasons that are not the code', () => {
   assert.equal(environmentReason('error[E0308]: mismatched types'), null);
   assert.match(fetchReason("Couldn't resolve host name"), /ネットワーク/);
   assert.equal(fetchReason('error: the lock file needs to be updated but --locked was passed'), null);
+  assert.match(fetchReason('error: No space left on device (os error 28)'), /tmpfs/);
+  assert.match(environmentReason("bwrap: Can't make overlay mount"), /隔離/);
+  assert.match(environmentReason('error: linker `cc` not found'), /道具/);
+  const newer = 'error[E0658]: use of unstable library feature\nerror: unknown lint: `clippy::new_one`\nerror: could not compile `a`';
+  assert.match(environmentReason(newer, { otherVersion: true }), /版/);
+  assert.equal(environmentReason(newer), null);
+  assert.equal(environmentReason(`${newer}\nerror[E0308]: mismatched types`, { otherVersion: true }), null);
 });
 
 test('the toolchain of the CI, else the newest with clippy', () => {
@@ -138,11 +209,116 @@ test('one run at a time; the lock of a killed process is free', linux, async (t)
   await release();
 });
 
-test('the sandbox empties the home, /run and /tmp and cuts the network', linux, (t) => {
-  const writable = temp(t);
-  assert.ok(statSync(writable).isDirectory());
-  const args = sandbox({ writable, cargoHome: '/nowhere', rustupHome: '/nowhere', env: { A: 'b' } });
+test('the sandbox empties the home, /run and /tmp with a limit, and cuts the network', linux, (t) => {
+  const dir = temp(t);
+  const args = sandbox({ dir, cargoHome: '/nowhere', rustupHome: '/nowhere', env: { A: 'b' } });
   for (const want of ['--unshare-all', '--clearenv']) assert.ok(args.includes(want), want);
-  for (const dir of ['/home', '/run', '/tmp']) assert.equal(args[args.indexOf(dir) - 1], '--tmpfs', dir);
+  for (const path of ['/home', '/run', '/tmp']) assert.deepEqual([args[args.indexOf(path) - 3], args[args.indexOf(path) - 1]], ['--size', '--tmpfs'], path);
   assert.ok(!args.includes('--share-net'));
+});
+
+// ---- the attacks of the review: what runs in the sandbox must not reach what runs outside ------------------------------
+
+const noSandbox =
+  process.platform !== 'linux' || spawnSync('bwrap', ['--unshare-all', '--ro-bind', '/', '/', 'true']).status !== 0
+    ? { skip: 'bwrap is not usable here' }
+    : {};
+
+/** A repository's directory as checkRust leaves it, a victim outside it, and `sh` run in the sandbox. */
+function attack(t) {
+  const { source, commit, env } = repository(t, { 'a.txt': 'a\n' });
+  const base = temp(t);
+  const dir = join(base, 'repo');
+  const victim = join(base, 'victim');
+  write(victim, 'precious', 'keep\n');
+  const cargoHome = join(base, 'cargo');
+  write(cargoHome, 'registry/source', 's\n');
+  prepare(dir);
+  const tree = freshTree(source, dir, commit, env);
+  const box = sandbox({ dir, cargoHome, rustupHome: '/nowhere', env: { PATH: '/usr/bin:/bin' } });
+  const sh = (script) => spawnSync('bwrap', [...box, '--chdir', tree, 'sh', '-c', script], { encoding: 'utf8' });
+  // the tree, the target and the sources are writable as before
+  const ok = sh(`touch new '${join(dir, 'target')}/built' '${join(cargoHome, 'registry')}/generated'`);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.ok(!existsSync(join(cargoHome, 'registry', 'generated')));
+  return { source, commit, env, dir, tree, victim, cargoHome, sh };
+}
+
+test('attack 1: git config of the tree cannot be written', noSandbox, (t) => {
+  const { tree, sh } = attack(t);
+  const before = readFileSync(join(tree, '.git', 'config'), 'utf8');
+  for (const script of [`git config core.fsmonitor 'touch /x'`, 'echo x >> .git/config', 'mv .git moved', 'rm -f .git/config']) {
+    assert.notEqual(sh(script).status, 0, script);
+  }
+  assert.equal(readFileSync(join(tree, '.git', 'config'), 'utf8'), before);
+});
+
+test('attack 2: the tree cannot be replaced with a link', noSandbox, (t) => {
+  const { dir, tree, victim, sh } = attack(t);
+  assert.notEqual(sh(`cd / && mv '${tree}' '${tree}.old' && ln -s '${victim}' '${tree}'`).status, 0);
+  assert.ok(lstatSync(join(dir, 'tree')).isDirectory());
+});
+
+test('attack 3: the overlay of the sources is not there to replace', noSandbox, (t) => {
+  const { dir, victim, sh } = attack(t);
+  assert.notEqual(sh(`rmdir '${dir}/overlay/registry' 2>/dev/null; mv '${dir}/overlay/registry' '${dir}/x' && ln -s '${victim}' '${dir}/overlay/registry'`).status, 0);
+  assert.ok(lstatSync(join(dir, 'overlay', 'registry')).isDirectory());
+});
+
+test('attack 4: a link at `used` stays in the sandbox', noSandbox, (t) => {
+  const { dir, victim, sh } = attack(t);
+  sh(`ln -sf '${victim}/precious' '${dir}/used'`);
+  assert.ok(lstatSync(join(dir, 'used')).isFile());
+  prepare(dir);
+  assert.equal(readFileSync(join(victim, 'precious'), 'utf8'), 'keep\n');
+});
+
+test('links found in the outputs are removed, never followed', linux, (t) => {
+  const base = temp(t);
+  const victim = join(base, 'victim');
+  write(victim, 'precious', 'keep\n');
+  for (const [link, target] of [['tree', victim], ['overlay/registry', victim], ['used', join(victim, 'precious')], ['target', victim], ['', victim]]) {
+    const dir = join(base, `repo-${link.replace('/', '-') || 'self'}`);
+    mkdirSync(join(dir, link, '..'), { recursive: true });
+    symlinkSync(target, join(dir, link));
+    prepare(dir);
+    assert.ok(lstatSync(dir).isDirectory() && lstatSync(join(dir, 'used')).isFile(), link);
+    assert.deepEqual(readdirSync(victim), ['precious'], link);
+    assert.equal(readFileSync(join(victim, 'precious'), 'utf8'), 'keep\n', link);
+  }
+  symlinkSync(victim, join(base, 'root'));
+  assert.equal(outputRoot(join(base, 'root')), null);
+});
+
+test('git outside runs no fsmonitor of the tree; a tree with a left index.lock is made anew', linux, (t) => {
+  const { source, commit, env } = repository(t, { 'a.txt': 'a\n' });
+  const dir = temp(t);
+  const tree = freshTree(source, dir, commit, env);
+  const ran = join(dir, 'ran');
+  writeFileSync(join(dir, 'hook'), `#!/bin/sh\ntouch '${ran}'\n`);
+  chmodSync(join(dir, 'hook'), 0o755);
+  execFileSync('git', ['config', 'core.fsmonitor', join(dir, 'hook')], { cwd: tree, env });
+  treeGit(tree, ['diff', '--exit-code'], env);
+  freshTree(source, dir, commit, env);
+  assert.ok(!existsSync(ran));
+  writeFileSync(join(tree, '.git', 'index.lock'), '');
+  writeFileSync(join(tree, 'a.txt'), 'changed\n');
+  freshTree(source, dir, commit, env);
+  assert.equal(readFileSync(join(tree, 'a.txt'), 'utf8'), 'a\n');
+});
+
+test('old outputs are removed to make room, also those without permissions, and links are not followed', linux, (t) => {
+  const root = temp(t);
+  const outside = temp(t);
+  chmodSync(outside, 0o500);
+  for (const name of ['old', 'current']) write(root, `${name}/target/locked/file`, 'x');
+  symlinkSync(outside, join(root, 'old', 'link'));
+  chmodSync(join(root, 'old', 'target', 'locked'), 0);
+  let asked = 0;
+  assert.ok(makeRoom(root, join(root, 'current'), () => ++asked > 1));
+  assert.deepEqual(readdirSync(root), ['current']);
+  // the outputs about to be used again are never removed
+  assert.ok(!makeRoom(root, join(root, 'current'), () => false));
+  assert.deepEqual(readdirSync(root), ['current']);
+  assert.equal(lstatSync(outside).mode & 0o777, 0o500);
 });

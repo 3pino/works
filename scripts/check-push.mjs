@@ -350,10 +350,10 @@ export function takeSlot(repoCache) {
   }
 }
 
-/** Checks out `commit` of the repository `source` in `dir`, keeping only the node_modules of the last run. */
-export function checkOut(source, dir, commit, env) {
+/** Checks out `commit` of the repository `source` in `dir`, keeping only what `keep` names from the last run. */
+export function checkOut(source, dir, commit, env, keep = ['node_modules']) {
   const git = (...args) =>
-    execFileSync('git', ['-c', `core.hooksPath=${join(dir, '.git', 'no-hooks')}`, '-c', 'gc.auto=0', ...args], {
+    execFileSync('git', ['-c', `core.hooksPath=${join(dir, '.git', 'no-hooks')}`, '-c', 'core.fsmonitor=false', '-c', 'gc.auto=0', ...args], {
       cwd: dir,
       env,
       encoding: 'utf8',
@@ -366,7 +366,7 @@ export function checkOut(source, dir, commit, env) {
   if (existsSync(shallow)) writeFileSync(join(dir, '.git', 'shallow'), readFileSync(shallow));
   if (source.origin) git('config', 'remote.origin.url', source.origin);
   git('checkout', '-q', '-f', '--detach', commit);
-  git('clean', '-q', '-ffdx', '-e', 'node_modules');
+  git('clean', '-q', '-ffdx', ...keep.flatMap((name) => ['-e', name]));
 }
 
 function packageReader(dir, files) {
