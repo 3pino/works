@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The register of the 3pino Works apps (apps.json at the root of this package), and its checks.
 //
-//   check-app <id>                     in an app's repository: icon.svg, --hue, identifier, updater key, minSdk, platforms
+//   check-app <id>                     in an app's repository: icon.svg, --hue, identifier, updater key, minSdk, platforms,
+//                                      and the .desktop file that gives the Linux window its icon
 //   check-app --brand-icons <file>     in ui-kit-web: the `<id>-logo` line art of every app
 //
 // Other code reads apps.json from this package, pinned by tag (github:3pino/works#<tag>).
@@ -86,6 +87,48 @@ function appDir(root, files) {
   return null;
 }
 
+/** JSON merge patch, as tauri applies tauri.<os>.conf.json over tauri.conf.json. */
+function merge(base, patch) {
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return patch;
+  const out = { ...(base !== null && typeof base === 'object' && !Array.isArray(base) ? base : {}) };
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === null) delete out[k];
+    else out[k] = merge(out[k], v);
+  }
+  return out;
+}
+
+/** The name of the binary tauri runs: mainBinaryName, else the bin of src/main.rs, default-run or the package. */
+function binaryName(tauri, cargo) {
+  const section = (name) => cargo.split(/^(?=\[)/m).filter((s) => s.startsWith(`${name}\n`));
+  const value = (text, key) => text?.match(new RegExp(`^${key}\\s*=\\s*"([^"]+)"`, 'm'))?.[1];
+  const main = section('[[bin]]').find((s) => value(s, 'path') === 'src/main.rs');
+  const pkg = section('[package]')[0];
+  return tauri.mainBinaryName ?? value(main, 'name') ?? value(pkg, 'default-run') ?? value(pkg, 'name');
+}
+
+/**
+ * On Wayland a window's icon comes from the .desktop file named like its app_id (the binary's name; the identifier with
+ * app.enableGTKAppId). tauri names the one it makes after productName, so where they differ the .deb must add another.
+ */
+function checkLinuxIcon(src, read) {
+  const conf = join(src, 'tauri.conf.json');
+  const linux = read(join(src, 'tauri.linux.conf.json'));
+  const tauri = merge(JSON.parse(read(conf)), linux === null ? {} : JSON.parse(linux));
+  const appId = tauri.app?.enableGTKAppId ? tauri.identifier : binaryName(tauri, read(join(src, 'Cargo.toml')) ?? '');
+  if (!appId) return [`${join(src, 'Cargo.toml')}: no package name`];
+  const names = [`${tauri.productName}.desktop`];
+  for (const [to, from] of Object.entries(tauri.bundle?.linux?.deb?.files ?? {})) {
+    const name = to.match(/^\/?usr\/share\/applications\/([^/]+)$/)?.[1];
+    if (name && read(join(src, from)) !== null) names.push(name);
+  }
+  if (names.includes(`${appId}.desktop`)) return [];
+  return [
+    `${conf}: the Linux window's app_id is ${appId}, but the .deb installs no ${appId}.desktop, so Wayland shows a default icon ` +
+      `(add one with NoDisplay=true to bundle.linux.deb.files as /usr/share/applications/${appId}.desktop)`,
+  ];
+}
+
 /** Problems of an app's repository against its entry (empty when they match). */
 export function checkApp(app, root = '.') {
   const errors = [];
@@ -113,6 +156,10 @@ export function checkApp(app, root = '.') {
       if (tauri.identifier !== app.identifier) errors.push(`${conf}: identifier is ${tauri.identifier}, apps.json says ${app.identifier}`);
       const pubkey = tauri.plugins?.updater?.pubkey;
       if (pubkey !== app.updaterPubkey) errors.push(`${conf}: the updater pubkey differs from apps.json updaterPubkey`);
+      if (app.platforms.includes('linux')) {
+        const text = (f) => (existsSync(join(root, f)) ? read(f) : null);
+        errors.push(...checkLinuxIcon(dirname(conf), text));
+      }
     }
     const gradle = join(front.dir, 'src-tauri/gen/android/app/build.gradle.kts');
     if (app.androidMinSdk && existsSync(join(root, gradle))) {

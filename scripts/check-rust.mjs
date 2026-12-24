@@ -128,8 +128,10 @@ export function crateDirs(manifest, files, read) {
 }
 
 /**
- * The files outside their own directory that Rust sources name (`include_str!("../...")` and the like):
- * [{ crate, target }]. `lines` = [[file, line]] of the sources that hold such a literal.
+ * The files and directories outside their own that Rust sources name (`include_str!("../...")`,
+ * `join("../examples")` and the like): [{ crate, target }]. `lines` = [[file, line]] of the sources that hold such a
+ * literal. A relative path may start at the file's directory (include_str!) or at the crate's (tests run there), so
+ * both count; one that holds a whole crate is left out, as it would count every file.
  */
 export function outsideFiles(lines, crates) {
   const out = [];
@@ -138,7 +140,11 @@ export function outsideFiles(lines, crates) {
     if (crate === undefined) continue;
     for (const [, literal] of line.matchAll(/"(\/?\.\.\/[^"]*)"/g)) {
       // "/.." follows env!("CARGO_MANIFEST_DIR")
-      out.push({ crate, target: posix.join(literal.startsWith('/') ? crate : parent(file), literal) });
+      const bases = literal.startsWith('/') ? [crate] : [parent(file), crate];
+      for (const target of new Set(bases.map((base) => posix.join(base, literal).replace(/\/$/, '')))) {
+        if (/^(\.\.?)?(\/|$)/.test(target) || crates.some((d) => under(d, target))) continue;
+        out.push({ crate, target });
+      }
     }
   }
   return out;
@@ -154,7 +160,7 @@ export function reaches(manifest, changed, crates, outside) {
       f === posix.join(base, 'Cargo.toml') ||
       f === posix.join(base, 'Cargo.lock') ||
       /(^|\/)(\.cargo\/[^/]+|rust-toolchain(\.toml)?)$/.test(f) ||
-      outside.some((o) => o.target === f && crates.includes(o.crate)) ||
+      outside.some((o) => under(f, o.target) && crates.includes(o.crate)) ||
       // Kotlin and Swift of the plugins, and documents and images, do not reach cargo
       (isRelevant(f) && crates.some((d) => under(f, d) && !/(^|\/)(android|ios)\//.test(d ? f.slice(d.length + 1) : f))),
   );
@@ -346,14 +352,19 @@ export function chooseToolchain(installed, latest) {
 
 const output = (command, args, options = {}) => execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26, ...options });
 
-function installedToolchains(env, rustupHome) {
-  return output('rustup', ['toolchain', 'list'], { env })
+/**
+ * The toolchains that are installed. Nothing here may install one: rustup does that by itself for a toolchain that a
+ * command or a rust-toolchain file names, unless RUSTUP_AUTO_INSTALL is 0.
+ */
+export function installedToolchains(env, rustupHome) {
+  const quiet = { ...env, RUSTUP_AUTO_INSTALL: '0' };
+  return output('rustup', ['toolchain', 'list'], { env: quiet })
     .split('\n')
     .map((l) => l.split(' ')[0])
     .filter(Boolean)
     .map((name) => {
       try {
-        const version = output('rustc', [`+${name}`, '-V'], { env: { ...env, RUSTUP_AUTO_INSTALL: '0' } }).split(' ')[1];
+        const version = output('rustc', [`+${name}`, '-V'], { env: quiet }).split(' ')[1];
         return { name, version, clippy: existsSync(join(rustupHome, 'toolchains', name, 'bin', 'cargo-clippy')) };
       } catch {
         return null;
@@ -504,7 +515,7 @@ export function planRust({ source, commit, changed, env }) {
   const todo = commands.filter((c) => {
     if (!files.includes(c.manifest)) return false;
     // generated files that are checked after the tests of the job
-    const generated = changed !== null && diffs.some((d) => d.job === c.job && d.paths.some((p) => changed.includes(p)));
+    const generated = changed !== null && diffs.some((d) => d.job === c.job && d.paths.some((p) => changed.some((f) => under(f, p.replace(/\/$/, '')))));
     return (c.tool === 'test' && generated) || reached(c.manifest);
   });
   const others = unknown.length > 0 && (todo.length > 0 || reached('Cargo.toml')) ? unknown : [];
