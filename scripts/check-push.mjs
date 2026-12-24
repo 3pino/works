@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Runs the checks of .github/workflows/ci.yml that need no compilation, on the commits being pushed (no dependencies).
+// Runs the checks of .github/workflows/ci.yml on the commits being pushed (no dependencies): those that need no
+// compilation here, and the Linux clippy and tests of Rust in check-rust.mjs.
 //
 //   check-push [<commit>]        check a commit (HEAD by default): every check that can run here
 //   check-push --list [<commit>] show what would run and what would not, with the reason
@@ -7,7 +8,8 @@
 //
 // ci.yml is the only list: each `run` step is run as written, in its `working-directory`, when every command in it is
 // known to need no compilation (see `commandKind`; `npm test` and `npm run check*` are followed into package.json).
-// Everything else is not run.
+// Everything else is not run, except `cargo clippy` and `cargo test` (check-rust.mjs: outputs only on a tmpfs, tests
+// in a sandbox; CHECK_PUSH_RUST=0 skips it).
 // The commits are checked out in a cache directory (CHECK_PUSH_CACHE, else ~/.cache/check-push), so the working tree,
 // its node_modules and its uncommitted changes are neither used nor touched.
 // A check that passed is not run again for the same tree (except check-pins, whose result changes with other releases).
@@ -19,6 +21,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync,
 import { homedir } from 'node:os';
 import { basename, dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cargoCommand, checkRust, listRust } from './check-rust.mjs';
 
 export const CI_FILE = '.github/workflows/ci.yml';
 const TAIL_LINES = 20;
@@ -347,10 +350,10 @@ export function takeSlot(repoCache) {
   }
 }
 
-/** Checks out `commit` of the repository `source` in `dir`, keeping only the node_modules of the last run. */
-function checkOut(source, dir, commit, env) {
+/** Checks out `commit` of the repository `source` in `dir`, keeping only what `keep` names from the last run. */
+export function checkOut(source, dir, commit, env, keep = ['node_modules']) {
   const git = (...args) =>
-    execFileSync('git', ['-c', `core.hooksPath=${join(dir, '.git', 'no-hooks')}`, '-c', 'gc.auto=0', ...args], {
+    execFileSync('git', ['-c', `core.hooksPath=${join(dir, '.git', 'no-hooks')}`, '-c', 'core.fsmonitor=false', '-c', 'gc.auto=0', ...args], {
       cwd: dir,
       env,
       encoding: 'utf8',
@@ -363,7 +366,7 @@ function checkOut(source, dir, commit, env) {
   if (existsSync(shallow)) writeFileSync(join(dir, '.git', 'shallow'), readFileSync(shallow));
   if (source.origin) git('config', 'remote.origin.url', source.origin);
   git('checkout', '-q', '-f', '--detach', commit);
-  git('clean', '-q', '-ffdx', '-e', 'node_modules');
+  git('clean', '-q', '-ffdx', ...keep.flatMap((name) => ['-e', name]));
 }
 
 function packageReader(dir, files) {
@@ -450,7 +453,9 @@ async function checkCommit({ source, commit, tree, changed, cache, env }) {
       await Promise.all(rest.filter((c) => c.kind !== 'test' || !broken.has(lockRoot(slot.dir, c.dir))).map(one));
     };
     await Promise.all([inTurn(), together()]);
-    return { failures, ran: wanted.length, skipped: skipped.length, omitted: wanted.length < run.length };
+    // the steps that are only cargo clippy and test are check-rust's
+    const others = skipped.filter((c) => !commandLines(c.script).every((l) => cargoCommand(l, c.dir)));
+    return { failures, ran: wanted.length, skipped: others.length, omitted: wanted.length < run.length };
   } finally {
     slot.release();
   }
@@ -529,10 +534,12 @@ async function main(args) {
       console.log('実行する検査');
       for (const c of run) console.log(`  ${label(c)}`);
       console.log('対象外');
-      for (const c of skipped) {
+      for (const c of skipped.filter((s) => !commandLines(s.script).every((l) => cargoCommand(l, s.dir)))) {
         const [first, ...more] = commandLines(c.script);
         console.log(`  ${label({ script: first ?? '', dir: c.dir })}${more.length ? ' …' : ''}: ${c.reason}`);
       }
+      const rust = listRust(readFileSync(join(slot.dir, CI_FILE), 'utf8'));
+      if (rust.length > 0) console.log(`Rust の検査（tmpfs と隔離した環境で実行）\n${rust.map((l) => `  ${l}`).join('\n')}`);
       return 0;
     } finally {
       slot.release();
@@ -544,6 +551,7 @@ async function main(args) {
   let ran = 0;
   let skipped = 0;
   let omitted = false;
+  const rust = { ran: 0, skipped: new Set(), toolchain: null };
   for (const [tree, { commit, changed }] of targets) {
     const result = await checkCommit({ source, commit, tree, changed, cache, env });
     if (result.failures.length > 0) {
@@ -556,10 +564,32 @@ async function main(args) {
     ran += result.ran;
     skipped = Math.max(skipped, result.skipped);
     omitted ||= result.omitted;
+
+    const checked = await checkRust({ source, name: basename(cache), commit, changed, env });
+    if (checked.failures.length > 0) {
+      console.error(`push 前の検査: 失敗（Rust ${checked.failures.length} 件）`);
+      for (const f of checked.failures) console.error(`\n✗ ${f.label}\n${tail(f.output, 60)}`);
+      const at = git('rev-parse', 'HEAD') === commit ? '' : ` ${commit.slice(0, 12)}`;
+      console.error(`\nもう一度実行: npx --yes -p github:3pino/works#v${version} check-push${at}`);
+      return 1;
+    }
+    rust.ran += checked.ran;
+    rust.toolchain ??= checked.toolchain;
+    for (const reason of checked.skipped) rust.skipped.add(reason);
   }
   const seconds = Math.round((Date.now() - started) / 1000);
-  const notes = [skipped > 0 ? `対象外 ${skipped} 件` : '', omitted ? '型の検査と試験は省略' : ''].filter(Boolean);
-  console.log(`push 前の検査: 成功（${ran} 件、${seconds} 秒${notes.length ? `。${notes.join('、')}` : ''}）`);
+  const notes = [
+    rust.ran > 0 ? `うち Rust ${rust.ran} 件（${rust.toolchain}）` : '',
+    skipped > 0 ? `対象外 ${skipped} 件` : '',
+    omitted ? '型の検査と試験は省略' : '',
+  ].filter(Boolean);
+  const summary = `${ran + rust.ran} 件、${seconds} 秒${notes.length ? `。${notes.join('、')}` : ''}`;
+  if (rust.skipped.size === 0) console.log(`push 前の検査: 成功（${summary}）`);
+  else {
+    // not a success: part of Rust was not checked
+    for (const reason of rust.skipped) console.log(`Rust の検査を飛ばしました: ${reason}`);
+    console.log(`push 前の検査: Rust は未検査あり。実行した分は通過（${summary}）`);
+  }
   return 0;
 }
 
