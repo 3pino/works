@@ -201,7 +201,6 @@ runs:
         name: ${{ inputs.app }}-${{ runner.os }}
         path: |
           ${{ inputs.project-path }}/src-tauri/target/release/bundle/deb/*.deb
-          ${{ inputs.project-path }}/src-tauri/target/release/bundle/appimage/*.AppImage
           ${{ inputs.project-path }}/src-tauri/target/release/bundle/nsis/*.exe
         if-no-files-found: error
         retention-days: 14

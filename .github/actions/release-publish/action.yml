@@ -13,9 +13,8 @@ inputs:
     required: true
   bundles:
     description: >
-      The bundles the app ships, space separated, from appimage, deb and nsis. Each one must have its .sig in the draft.
-      An app without the AppImage (e.g. kakiume, whose input method goes into the system) gives "deb nsis"
-    default: appimage deb nsis
+      The bundles the app ships, space separated, from deb and nsis. Each one must have its .sig in the draft
+    default: deb nsis
   latest-json:
     description: Build and attach latest.json (false for an app or a server that has no Tauri updater; bundles is then not used)
     default: 'true'
