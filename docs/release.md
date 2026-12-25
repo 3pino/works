@@ -1,6 +1,6 @@
 # アプリを GitHub Releases で出す
 
-最終更新: v0.26.0
+最終更新: v0.27.0
 
 3pino Works のアプリ（デスクトップ・Android）は、GitHub Releases で配る。ストアには出さない。デスクトップの配布物は、Linux が `.deb`、Windows がインストーラー。出す OS はアプリごとに違う（Kakiume は Android が無く、Widfull は Android のみ）。
 共通の手順は、このリポジトリの**アクション**と**ツール**にまとめてある。アプリの `release.yml` は、それを呼ぶ形にして、アプリ固有の部分（ビルドの設定・同梱物の確認・サーバーなど）のみを持つ。
@@ -30,7 +30,7 @@ lock app/src-tauri
 ```
 
 ```sh
-npx --yes -p github:3pino/works#v0.26.0 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
+npx --yes -p github:3pino/works#v0.27.0 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
 git commit -am "v0.3.0" && git push
 git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここから release.yml が動く
 ```
@@ -82,7 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: create
-        uses: 3pino/works/.github/actions/release-create@v0.26.0
+        uses: 3pino/works/.github/actions/release-create@v0.27.0
         with:
           app: fixplor
 
@@ -95,7 +95,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: 3pino/works/.github/actions/tauri-build@v0.26.0
+      - uses: 3pino/works/.github/actions/tauri-build@v0.27.0
         with:
           job: desktop-release
           app: fixplor
@@ -109,7 +109,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - uses: 3pino/works/.github/actions/tauri-build@v0.26.0
+      - uses: 3pino/works/.github/actions/tauri-build@v0.27.0
         with:
           job: android-release
           app: fixplor
@@ -123,7 +123,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
     steps:
-      - uses: 3pino/works/.github/actions/release-publish@v0.26.0
+      - uses: 3pino/works/.github/actions/release-publish@v0.27.0
         with:
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
@@ -143,7 +143,7 @@ jobs:
 デスクトップの配布物が無いアプリ（Widfull は Android のみ）と、Tauri ではないもの（pino-works-server）は、`latest-json: false` にする。`release-create` を使わずに下書きを作ったときは、その ID を `release-id` に渡す（下書きはタグで検索できないことがあるため）。
 
 ```yaml
-      - uses: 3pino/works/.github/actions/release-publish@v0.26.0
+      - uses: 3pino/works/.github/actions/release-publish@v0.27.0
         with:
           app: widfull
           version: ${{ needs.create-release.outputs.version }}
