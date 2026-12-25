@@ -1,6 +1,6 @@
 # アプリを GitHub Releases で出す
 
-最終更新: v0.21.0
+最終更新: v0.26.0
 
 3pino Works のアプリ（デスクトップ・Android）は、GitHub Releases で配る。ストアには出さない。デスクトップの配布物は、Linux が `.deb`、Windows がインストーラー。出す OS はアプリごとに違う（Kakiume は Android が無く、Widfull は Android のみ）。
 共通の手順は、このリポジトリの**アクション**と**ツール**にまとめてある。アプリの `release.yml` は、それを呼ぶ形にして、アプリ固有の部分（ビルドの設定・同梱物の確認・サーバーなど）のみを持つ。
