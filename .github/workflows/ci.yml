@@ -2,6 +2,8 @@ name: CI
 on:
   push:
     branches: [main]
+    # a tag publishes a version: check-pins fails there on pins that are behind (GITHUB_REF)
+    tags: ['v*']
   pull_request:
 jobs:
   test:

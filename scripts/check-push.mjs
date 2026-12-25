@@ -5,6 +5,8 @@
 //   check-push [<commit>]        check a commit (HEAD by default): every check that can run here
 //   check-push --list [<commit>] show what would run and what would not, with the reason
 //   check-push --hook ...        for git's pre-push hook (works' hooks/pre-push): the refs to push are read from stdin
+//                                A version tag (vX.Y.Z) is checked with check-pins --strict: a tag publishes a version,
+//                                and the repositories without a release workflow have no other check at that point.
 //
 // ci.yml is the only list: each `run` step is run as written, in its `working-directory`, when every command in it is
 // known to need no compilation (see `commandKind`; `npm test` and `npm run check*` are followed into package.json).
@@ -245,6 +247,16 @@ export function pushedRefs(input) {
     .filter((r) => !ZERO.test(r.localSha) && !r.remoteRef.startsWith('refs/tags/'));
 }
 
+/** The version tags being pushed: [{ name, localSha }]. */
+export function pushedVersionTags(input) {
+  return input
+    .split('\n')
+    .map((l) => l.trim().split(/\s+/))
+    .filter((f) => f.length === 4 && !ZERO.test(f[1]))
+    .map(([, localSha, remoteRef]) => ({ name: /^refs\/tags\/(v\d+\.\d+\.\d+(?:-beta\.\d+)?)$/.exec(remoteRef)?.[1], localSha }))
+    .filter((t) => t.name);
+}
+
 /**
  * The files a push changes (null when it pushes nothing new). `git(args)` returns the output, or null on failure.
  * When the remote's commit is unknown here, every file of the commit counts.
@@ -461,6 +473,20 @@ async function checkCommit({ source, commit, tree, changed, cache, env }) {
   }
 }
 
+/** check-pins --strict on the commit of a version tag, for a repository whose CI runs check-pins. */
+async function checkTag({ source, commit, cache, env }) {
+  const slot = takeSlot(cache);
+  try {
+    checkOut(source, slot.dir, commit, env);
+    const ciFile = join(slot.dir, CI_FILE);
+    if (!existsSync(ciFile) || !/check-pins/.test(readFileSync(ciFile, 'utf8'))) return { ok: true };
+    const script = join(dirname(fileURLToPath(import.meta.url)), 'check-pins.mjs').replace(/\\/g, '/');
+    return await runScript(`node "${script}" --strict`, slot.dir, env);
+  } finally {
+    slot.release();
+  }
+}
+
 function cacheRoot(env) {
   if (env.CHECK_PUSH_CACHE) return resolve(env.CHECK_PUSH_CACHE);
   if (process.platform === 'win32' && env.LOCALAPPDATA) return join(env.LOCALAPPDATA, 'check-push');
@@ -503,12 +529,22 @@ async function main(args) {
     if (!known) targets.set(tree, { commit, changed });
     else known.changed = known.changed && changed ? known.changed.concat(changed) : null;
   };
+  const tags = [];
   if (hook) {
     const [remote = 'origin'] = rest;
-    for (const ref of pushedRefs(readFileSync(0, 'utf8'))) {
+    const input = readFileSync(0, 'utf8');
+    tags.push(...pushedVersionTags(input));
+    for (const ref of pushedRefs(input)) {
       const changed = changedFiles(ref, remote, (a) => git(...a));
       // an annotated tag pushed to a branch still resolves to its commit
       if (changed) add(git('rev-parse', `${ref.localSha}^{commit}`), changed);
+    }
+    for (const tag of tags) {
+      const commit = git('rev-parse', `${tag.localSha}^{commit}`);
+      const result = await checkTag({ source, commit, cache, env });
+      if (result.ok) continue;
+      console.error(`push 前の検査: 失敗（タグ ${tag.name} の check-pins）\n${tail(result.output)}`);
+      return 1;
     }
     if (targets.size === 0) return 0;
   } else {
