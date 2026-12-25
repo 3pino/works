@@ -10,7 +10,7 @@
 
 タグ `vX.Y.Z` を push すると、`release.yml` が次を行う。公開は**最後の 1 回のみ**。
 
-1. **版の照合と、下書きのリリース**（アクション `release-create`）: タグと、`scripts/version-files.txt` に並べた各ファイルの版がそろっているか。違えば止める。そろっていれば、下書きのリリースを作る（作成時のレスポンスから ID を受け取る。下書きはタグで検索できないことがあるため）
+1. **版の照合と、下書きのリリース**（アクション `release-create`）: タグと、`scripts/version-files.txt` に並べた各ファイルの版がそろっているか。違えば止める。タグのときは、古い固定が無いか（`check-pins --strict`）も確認する。問題が無ければ、下書きのリリースを作る（作成時のレスポンスから ID を受け取る。下書きはタグで検索できないことがあるため）
 2. **ビルド**（Linux・Windows・Android など。並列）: 署名つきで作り、下書きへ載せる（アクション `tauri-build`）
 3. **公開**（アクション `release-publish`）: アプリが出す形式（`bundles`）の `.sig` から `latest.json` を作って添付し、下書きを外して「最新（latest）」にする
 
@@ -53,7 +53,7 @@ git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここ�
 
 | アクション | 役目 | 主な入力 |
 | --- | --- | --- |
-| `release-create` | 版の照合と、下書きのリリース。`checkout` のあとに置く | `app`、`body`（任意）。出力 `version`・`release-id` |
+| `release-create` | 版と固定の確認と、下書きのリリース。`checkout` のあとに置く | `app`、`body`（任意）。出力 `version`・`release-id` |
 | `tauri-build` | Tauri のアプリを作る。Node・Rust（Android は Java も）の用意、`npm ci`、ビルドまでを 1 つで行う。`checkout` と、アプリ独自の準備（ネイティブのライブラリの取得など）のあとに置く。`job` で何を作るか選ぶ（下の表）。CI の確認のビルドにも使う | `job`、`app`、`version`、`release-id`、`project-path`、`linux-packages`、署名の鍵（Secrets）。他の入力は下表の後に記載 |
 | `release-publish` | `latest.json` を作って添付し、下書きを外して公開する（ベータ版はプレリリースとして）。`needs` に全ビルドを入れる。`checkout` は要らない | `app`、`version`、`latest-json`（`false` で作らない）、`release-id`（下書きを ID で公開する） |
 
@@ -161,14 +161,14 @@ jobs:
 - **Android**: 署名つきの APK を載せる。同じ鍵でないとアップデートとして入らない。鍵は Secrets（`ANDROID_KEYSTORE_BASE64`・`ANDROID_KEYSTORE_PASSWORD`、別名を変えるなら `ANDROID_KEY_ALIAS`）。アプリの `gen/android/app/build.gradle.kts` は、`<APP>_KEYSTORE`・`<APP>_KEYSTORE_PASSWORD`・`<APP>_KEY_ALIAS`（`APP` は大文字のアプリ名）の環境変数から署名の設定を読む。`tauri-build`（`android-release`）が、この環境変数を設定する
 - **Windows のコード署名はしていない**（SmartScreen の警告が出る）。更新の署名とは別
 - **Ubuntu の版**: GitHub Actions の Ubuntu は、アプリのビルド・CI とも `ubuntu-26.04`（2027 年度末まで）。`ubuntu-latest` は使わない（版がずれる）。Linux の配布物は Ubuntu 26.04 以降向けになる（ビルドした環境の glibc より古い環境では動かない）。サーバー（pino-works-server）のみ例外で、`ubuntu-22.04`
-- **GitHub Actions の版**: `checkout`・`setup-node`・`setup-java` などは、最新の版にそろえる（アプリごとにずらさない）。[conventions.md](conventions.md) の `check-pins` で確認する。リリースする前にも実行する
+- **GitHub Actions の版**: `checkout`・`setup-node`・`setup-java` などは、最新の版にそろえる（アプリごとにずらさない）。[conventions.md](conventions.md) の `check-pins` で確認する。版を上げる前に `check-pins --strict` を実行する（版を公開するときは、古い固定は失敗になる）。`release-create` を使わないタグのワークフロー（プラグインなど）は、手順に `check-pins` を足す
 
 ## ツール
 
 - [`scripts/release-version.mjs`](../scripts/release-version.mjs)（`release-version bump <X.Y.Z>`・`release-version check [<vX.Y.Z>]`）: 上の「版を上げる」
 - [`scripts/release-create-draft.sh`](../scripts/release-create-draft.sh) `<TAG> <NAME> <REPO> [BODY]`: 下書きを作って、ID を出す
 - [`scripts/release-latest-json.sh`](../scripts/release-latest-json.sh) `<TAG> <VERSION> <REPO> <APP> [BUNDLES]`: 下書きの `.sig` から `latest.json` を作る（`BUNDLES` は「出す形式」の `bundles`）
-- [`scripts/retry-transient.sh`](../scripts/retry-transient.sh) `<command> [args...]`: Maven の 429 など一時的な失敗のときのみ、待ってやり直す（既定は 5 回・合計約 10 分）（`tauri-build` が使う）
+- [`scripts/retry-transient.sh`](../scripts/retry-transient.sh) `<command> [args...]`: Maven の 429・5xx や、Gradle のプラグインを取得できないときなど、一時的な失敗のときのみ、待ってやり直す（既定は 5 回・合計約 10 分。どのリポジトリにも無いプラグインの版は、やり直さない）（`tauri-build` が使う）
 
 ## 出したあとの確認
 

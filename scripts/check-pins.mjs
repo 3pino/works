@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Finds pins to 3pino repositories and GitHub Actions that are not the latest version (no dependencies).
 //
-//   check-pins          list the pins that are behind (exit code 1 if there are any)
+//   check-pins          list the pins that are behind: a warning, except where a version is being published (see below)
+//   check-pins --strict exit code 1 if any pin is behind (the release action, the tag push hook, pins.yml)
 //   check-pins --fix    rewrite them to the latest version in the files, and print the commands that refresh the lock files
 //                       (`npm install "<name>@<spec>"`: a plain `npm install` keeps the locked commit of a git dependency)
 //
@@ -20,12 +21,19 @@
 // A line containing `check-pins:ignore` is skipped.
 // Also checked: a package-lock.json next to a package.json must hold the version that package.json pins for each
 // 3pino git dependency (a plain `npm install` keeps the commit that is already locked, so the build would use an older version).
-// Exit code: 1 if a pin or a lock is behind (without --fix) or a pin is not published yet, 2 if the latest version
-// could not be read, 0 otherwise.
+//
+// A pin that is only behind fails when a version is being published, because a release of another repository must not
+// break the CI of an unchanged one. That is: --strict, a tag build (GITHUB_REF), a declared version with no tag yet
+// (the version bump commit; scripts/version-files.txt, else package.json / Cargo.toml), or a HEAD that carries a
+// version tag. A repository without a declared version only warns about its pins to itself (they follow the tag).
+// These always fail: a version that does not exist or is not published yet, different versions of one repository
+// within the checkout, a lock that does not hold the pinned version, and an Android version that differs.
+// Exit code: 1 for the failures above (without --fix), 2 if the tags or the latest release could not be read, 0 otherwise.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LIST_PATH, parseFileList, readVersion, VERSION } from './release-version.mjs';
 
 const IGNORE_MARKER = 'check-pins:ignore';
 // Lock files hold resolved versions; tests may hold old versions on purpose
@@ -72,9 +80,11 @@ export function findPins(text) {
       const line = lineOf(m.index);
       if (lines[line].includes(IGNORE_MARKER)) continue;
       const offset = m.index + m[0].lastIndexOf(m.groups.version);
-      // `vX.Y.Z-beta.N` is read as vX.Y.Z
-      const beta = text[offset + m.groups.version.length] === '-';
-      pins.push({ line: line + 1, repo: m.groups.repo, version: m.groups.version, kind, index: offset, beta });
+      // `vX.Y.Z-beta.N` is read as vX.Y.Z; `suffix` keeps the rest of the tag
+      const after = offset + m.groups.version.length;
+      const beta = text[after] === '-';
+      const suffix = beta ? (/^-beta\.\d+/.exec(text.slice(after, after + 20))?.[0] ?? '') : '';
+      pins.push({ line: line + 1, repo: m.groups.repo, version: m.groups.version, kind, index: offset, beta, suffix });
     }
   }
   return pins.sort((a, b) => a.index - b.index);
@@ -129,6 +139,66 @@ export function selfTarget(remoteUrl, packageJsonText, cargoTomlText = '') {
     if (m) ver = `v${m[1]}`;
   }
   return ver ? { repo: repoMatch[1], version: ver } : null;
+}
+
+/** `3pino/<name>` of an origin URL, or null. */
+export function repoOf(remoteUrl) {
+  return /github\.com[:/](3pino\/[\w.-]+?)(?:\.git)?\/?$/.exec((remoteUrl ?? '').trim())?.[1] ?? null;
+}
+
+/** The version the checkout declares, as a tag (`vX.Y.Z[-beta.N]`), or null. `read(path)` returns the text or null. */
+export function declaredVersion(read) {
+  const list = read(LIST_PATH);
+  const files = list === null ? ['package.json', 'Cargo.toml'] : parseFileList(list).slice(0, 1);
+  for (const file of files) {
+    const text = read(file);
+    if (text === null) continue;
+    try {
+      const version = readVersion(file, text);
+      if (version && VERSION.test(version)) return `v${version}`;
+    } catch {
+      // an unreadable version file is release-version check's to report
+    }
+  }
+  return null;
+}
+
+/** The output of `git ls-remote --tags` as tag -> commit (of an annotated tag, the commit it points to). */
+export function parseTagRefs(out) {
+  const tags = new Map();
+  for (const line of out.split('\n')) {
+    const m = /^([0-9a-f]+)\s+refs\/tags\/(.+?)(\^\{\})?$/.exec(line.trim());
+    if (m && (m[3] || !tags.has(m[2]))) tags.set(m[2], m[1]);
+  }
+  return tags;
+}
+
+/**
+ * Why this checkout is publishing a version (so that pins that are behind fail), or null.
+ * `tags` are the repository's own (tag -> commit), `head` is the commit checked out.
+ */
+export function releaseReason({ strict, ref, declared, tags, head }) {
+  if (strict) return '--strict';
+  if (ref?.startsWith('refs/tags/')) return `building the tag ${ref.slice('refs/tags/'.length)}`;
+  if (!tags) return null;
+  if (declared && !tags.has(declared)) return `${declared} is not tagged yet`;
+  const tagged = [...tags].find(([name, sha]) => sha === head && name.startsWith('v') && VERSION.test(name.slice(1)));
+  return tagged ? `HEAD is tagged ${tagged[0]}` : null;
+}
+
+/**
+ * Repositories pinned at more than one version: [{ repo, pins }] (`pins` hold `rel` too).
+ */
+export function mixedPins(pins) {
+  const groups = new Map();
+  for (const pin of pins) {
+    const key = `${pin.repo.toLowerCase()}\t${pin.kind}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(pin);
+  }
+  return [...groups.values()]
+    .filter((list) => new Set(list.map((p) => p.version + p.suffix)).size > 1)
+    .map((list) => ({ repo: list[0].repo, pins: list }));
 }
 
 /** The latest version among tags: the highest vX.Y.Z (kind `full`) or the highest major vN (kind `major`). Null if none. */
@@ -252,28 +322,44 @@ export function applyFixes(text, stale) {
   return out;
 }
 
+/** Whether a failed read from GitHub is worth another try (a server or network error, not a wrong name). */
+export function isTransient(message) {
+  return /(returned error|HTTP)[^\n]{0,10}\b(429|5\d\d)\b|Could not resolve host|Couldn't connect|Failed to connect|timed out|Connection reset|RPC failed|early EOF|unexpected disconnect/i.test(
+    message,
+  );
+}
+
+/** Runs a command that reads from GitHub, waiting and trying again after a transient failure. */
+function readRemote(command, args) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return execFileSync(command, args, {
+        encoding: 'utf8',
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (e) {
+      if (attempt >= 4 || !isTransient(`${e.message}\n${e.stderr ?? ''}`)) throw e;
+      console.error(`Could not reach GitHub; trying again in ${attempt * 10}s`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt * 10_000);
+    }
+  }
+}
+
 function remoteTags(repo) {
-  const out = execFileSync('git', ['ls-remote', '--tags', '--refs', `https://github.com/${repo}.git`], {
-    encoding: 'utf8',
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-  });
-  return out
-    .split('\n')
-    .map((l) => l.split('refs/tags/')[1])
-    .filter(Boolean);
+  return parseTagRefs(readRemote('git', ['ls-remote', '--tags', `https://github.com/${repo}.git`]));
 }
 
 function publishedVersion(repo) {
   // curl, not the API: no rate limit and no login
   return releaseVersion(
-    execFileSync('curl', ['-sS', '--fail', '--head', '--max-time', '30', `https://github.com/${repo}/releases/latest`], {
-      encoding: 'utf8',
-    }),
+    readRemote('curl', ['-sS', '--fail', '--head', '--max-time', '30', `https://github.com/${repo}/releases/latest`]),
   );
 }
 
 function main() {
   const fix = process.argv.includes('--fix');
+  const strict = process.argv.includes('--strict');
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
   const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
     .split('\0')
@@ -289,33 +375,65 @@ function main() {
   const rootCargo = existsSync(join(root, 'Cargo.toml')) ? readFileSync(join(root, 'Cargo.toml'), 'utf8') : '';
   const self = selfTarget(originUrl, rootPkg, rootCargo);
 
-  const cache = new Map();
+  const selfRepo = repoOf(originUrl);
+  const declared = declaredVersion((path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : null));
+
   let failed = false;
-  const latestOf = (repo, kind, pin) => {
-    const released = usesRelease(pin, self?.repo);
-    const key = `${repo}\t${kind}\t${released}`;
-    if (!cache.has(key)) {
-      let latest = null;
-      try {
-        if (released) latest = publishedVersion(repo);
-        else {
-          const tags = remoteTags(repo);
-          if (self && repo === self.repo) tags.push(self.version);
-          latest = latestVersion(tags, kind);
+  const cached = (read, what) => {
+    const cache = new Map();
+    return (repo) => {
+      if (!cache.has(repo)) {
+        let value = null;
+        try {
+          value = read(repo);
+        } catch (e) {
+          console.error(`Could not read the ${what} of ${repo}: ${String(e.message).split('\n')[0]}`);
+          failed = true;
         }
-      } catch (e) {
-        const what = released ? 'latest release' : 'tags';
-        console.error(`Could not read the ${what} of ${repo}: ${String(e.message).split('\n')[0]}`);
-        failed = true;
+        cache.set(repo, value);
       }
-      cache.set(key, latest);
-    }
-    return cache.get(key);
+      return cache.get(repo);
+    };
+  };
+  const tagsOf = cached(remoteTags, 'tags');
+  const publishedOf = cached(publishedVersion, 'latest release');
+  const latestOf = (repo, kind, pin) => {
+    if (usesRelease(pin, selfRepo)) return publishedOf(repo);
+    const tags = tagsOf(repo);
+    if (!tags) return null;
+    const names = [...tags.keys()];
+    if (self && repo === self.repo) names.push(self.version);
+    return latestVersion(names, kind);
+  };
+  // A full version has to be a tag (or the one this checkout is about to publish)
+  const exists = (pin) => {
+    const tags = tagsOf(pin.repo);
+    if (!tags) return true;
+    const version = pin.version + pin.suffix;
+    if (tags.has(version) || (pin.repo === selfRepo && version === declared)) return true;
+    return pin.kind === 'major' && latestVersion([...tags.keys()], 'major') === null;
+  };
+
+  let head = null;
+  try {
+    head = execFileSync('git', ['rev-parse', '-q', '--verify', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  } catch {
+    // no commit yet
+  }
+  const reason = releaseReason({ strict, ref: process.env.GITHUB_REF, declared, tags: selfRepo ? tagsOf(selfRepo) : null, head });
+
+  // A line in the log, and an annotation on the run so that a passing run still shows it
+  const warn = (rel, line, message) => {
+    console.log(`${rel}:${line}: ${message}`);
+    if (process.env.GITHUB_ACTIONS === 'true') console.log(`::warning file=${rel},line=${line}::${message}`);
   };
 
   const android = JSON.parse(readFileSync(ANDROID_FILE, 'utf8'));
   let behind = 0;
   let unpublished = 0;
+  let warned = 0;
+  let wrong = 0;
+  const allPins = [];
   // dir -> Set of name@spec to install there
   const npmInstalls = new Map();
   const addInstalls = (dir, specs) => {
@@ -326,21 +444,47 @@ function main() {
     const buf = readFileSync(join(root, rel));
     if (buf.includes(0)) continue;
     const text = buf.toString('utf8');
-    const differing = stalePins(findPins(text), latestOf);
-    const ahead = differing.filter((p) => usesRelease(p, self?.repo) && isUnpublished(p.version, p.latest));
+    const pins = findPins(text);
+    allPins.push(...pins.map((p) => ({ ...p, rel })));
+    const differing = stalePins(pins, latestOf);
+    const ahead = differing.filter((p) => usesRelease(p, selfRepo) && isUnpublished(p.version, p.latest));
+    const missing = pins.filter((p) => !ahead.some((a) => a.index === p.index) && !exists(p));
     const stale = differing.filter((p) => !ahead.includes(p));
     const androidStale = androidPins(text, android);
     for (const p of ahead) console.log(`${rel}:${p.line}: ${p.repo} ${p.version} はまだ公開されていません。公開を待ってください`);
     unpublished += ahead.length;
+    if (!fix) {
+      for (const p of missing) console.log(`${rel}:${p.line}: ${p.repo} ${p.version}${p.suffix} does not exist`);
+      wrong += missing.length;
+    }
     if (stale.length === 0 && androidStale.length === 0) continue;
-    for (const p of stale) console.log(`${rel}:${p.line}: ${p.repo} ${p.version} -> ${p.latest}`);
+    for (const p of stale) {
+      if (missing.some((m) => m.index === p.index) && !fix) continue;
+      const message = `${p.repo} ${p.version} -> ${p.latest}`;
+      // without a declared version, a repository's pins to itself can only be updated after the tag
+      if (!fix && (!reason || (p.repo === selfRepo && !declared))) {
+        warn(rel, p.line, message);
+        warned++;
+      } else {
+        console.log(`${rel}:${p.line}: ${message}`);
+        behind++;
+      }
+    }
     for (const p of androidStale) console.log(`${rel}:${p.line}: Android ${p.key} ${p.version} -> ${p.latest} (android.json)`);
     behind += androidStale.length;
-    behind += stale.length;
     if (fix) {
       const fixed = applyFixes(text, [...stale, ...androidStale]);
       writeFileSync(join(root, rel), fixed);
       if (/(^|\/)package\.json$/.test(rel)) addInstalls(dirname(rel), changedNpmSpecs(text, fixed));
+    }
+  }
+
+  // --fix brings every pin to the latest version, so they cannot differ afterwards
+  if (!fix) {
+    for (const { repo, pins } of mixedPins(allPins)) {
+      console.log(`${repo} is pinned at different versions:`);
+      for (const p of pins) console.log(`  ${p.rel}:${p.line}: ${p.version}${p.suffix}`);
+      wrong++;
     }
   }
 
@@ -360,10 +504,12 @@ function main() {
     if (fix) addInstalls(dirname(rel), stale.map((s) => `${s.name}@${s.spec}`));
   }
 
-  if (unpublished > 0) process.exitCode = 1;
+  if (unpublished > 0 || wrong > 0) process.exitCode = 1;
   if (failed) process.exitCode = 2;
   else if (behind === 0 && lockBehind === 0) {
-    if (unpublished === 0) console.log('All pins are the latest.');
+    if (warned > 0) {
+      console.log(`${warned} pin(s) are behind the latest version. A warning for now; it fails when a version is published.`);
+    } else if (unpublished === 0 && wrong === 0) console.log('All pins are the latest.');
   } else if (fix) {
     if (behind > 0) console.log(`Updated ${behind} pin(s).`);
     console.log('Refresh the lock files:');
@@ -375,7 +521,10 @@ function main() {
       for (const command of npmInstallCommands(pkgText, [...specs])) console.log(`  ${cd}${command}`);
     }
     console.log('  Cargo.toml: cargo update -p <crate> (or any cargo build)');
-  } else process.exitCode = 1;
+  } else {
+    if (reason && behind > 0) console.log(`Pins that are behind fail here: ${reason}.`);
+    process.exitCode = 1;
+  }
 }
 
 // npx / npm bins are symlinks, so compare real paths

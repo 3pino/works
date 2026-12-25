@@ -37,7 +37,8 @@ jobs:
               dir="$RUNNER_TEMP/repos/$repo"
               git clone --depth 1 "https://github.com/3pino/$repo.git" "$dir"
             fi
-            if ! (cd "$dir" && node "$GITHUB_WORKSPACE/scripts/check-pins.mjs"); then
+            # --strict: this scheduled run is where pins that are behind are reported as a failure
+            if ! (cd "$dir" && node "$GITHUB_WORKSPACE/scripts/check-pins.mjs" --strict); then
               failed=1
             fi
           done

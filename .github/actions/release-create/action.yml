@@ -1,7 +1,7 @@
 name: Release - check the version and create the draft
 description: >
   First step of an app release (docs/release.md). Checks that every file in scripts/version-files.txt has the version of the tag,
-  and (on a tag) creates the draft release. Run after actions/checkout. On a manual run (no tag) it only prints the version.
+  and (on a tag) checks that no pin is behind (check-pins --strict) and creates the draft release. Run after actions/checkout. On a manual run (no tag) it only prints the version.
 inputs:
   app:
     description: App name, used in the title of the release (e.g. fixplor)
@@ -29,6 +29,10 @@ runs:
       run: |
         VERSION=$(node "${{ github.action_path }}/../../../scripts/release-version.mjs" check "$TAG")
         echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+    # CI only warns about pins that are behind until a version is published; a release must not go past this
+    - if: github.ref_type == 'tag'
+      shell: bash
+      run: node "${{ github.action_path }}/../../../scripts/check-pins.mjs" --strict
     - id: create
       if: github.ref_type == 'tag'
       shell: bash

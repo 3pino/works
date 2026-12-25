@@ -111,7 +111,7 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 ## push の前の検査
 
 - works の [hooks/pre-push](../hooks/pre-push) をリポジトリの `.githooks/pre-push` に写し、各自が初回に `git config core.hooksPath .githooks` を実行する。
-- push のたびに、`.github/workflows/ci.yml` の検査のうちコンパイルの要らないものと、Linux の Rust の clippy・試験（[check-push](../scripts/check-push.mjs)）を、push するコミットに対して動かす。失敗すると push は止まる。急ぐときは `git push --no-verify`。
+- push のたびに、`.github/workflows/ci.yml` の検査のうちコンパイルの要らないものと、Linux の Rust の clippy・試験（[check-push](../scripts/check-push.mjs)）を、push するコミットに対して動かす。`v*` のタグを push するときは、`check-pins --strict` を動かす。失敗すると push は止まる。急ぐときは `git push --no-verify`。
 - 手で動かすときは `npx --yes -p github:3pino/works#<タグ> check-push`。対象の検査は `check-push --list` で見る。
 - 対象になるのは、works のツール・`npm test`・`npm run check`（`check:*`）・`npx svelte-check`・`npx vitest run`・`node --test`・`node <ファイル>.mjs --check`・`bash -n`。`env`・`if` のある手順は対象外。検査を足すときは、この形で 1 つの手順に書く。
 
@@ -135,7 +135,14 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 
 - 3pino の共通のリポジトリ（works・app-kit-web・ui-kit-web・viewer-kit-web・design-system・tauri-kit）と、GitHub Actions（`actions/*`）は、**どのアプリ・リポジトリも最新の版**にする。タグで固定して書く（`main` を直に読まない）
 - アプリとサーバーのあいだの固定（pino-works-server が読む disnans・offsave の共有の crate、Disnans の CLI の試験が読む pino-works-server）も、同じく最新の正式版にする。ベータ版のタグは、`check-pins` の「最新」に数えない
-- `npx --yes -p github:3pino/works#<タグ> check-pins` で、遅れている固定を見つける。pino-works-server の最新は、公開済みのリリースで、公開前の版への固定は失敗になる。`--fix` でファイルを書き換える（そのあと、出力された `npm install "<名前>@<指定>"` と `cargo update -p <crate>` でロックファイルを更新する。ただの `npm install` は、git の依存を lock のコミットのままにする）。`package-lock.json` が `package.json` の固定と違う版を持っているとき（ビルドは lock の古い版を使う）も、同じく見つける。共通のリポジトリをリリースしたときと、アプリをリリースする前に実行する
+- `npx --yes -p github:3pino/works#<タグ> check-pins` で、遅れている固定を見つける。pino-works-server の最新は、公開済みのリリースで、公開前の版への固定は失敗になる。`--fix` でファイルを書き換える（そのあと、出力された `npm install "<名前>@<指定>"` と `cargo update -p <crate>` でロックファイルを更新する。ただの `npm install` は、git の依存を lock のコミットのままにする）。共通のリポジトリをリリースしたときと、アプリをリリースする前に実行する
+- 古い固定は、普段の push と PR では**警告**（成功。Actions の実行にも注記が出る）。他のリポジトリの公開で、変えていないリポジトリの CI が失敗しないようにする。次の**版を公開するとき**は失敗にする
+  - 版を上げる commit（`scripts/version-files.txt`、無ければ `package.json`・`Cargo.toml` の版のタグが、まだ無い）
+  - タグの付いた commit と、タグのワークフロー（`release-create` も、下書きを作る前に確認する）
+  - `v*` のタグの push（pre-push のフック）
+  - `--strict` を付けたとき（works の `pins.yml` は、毎日これで全リポジトリを確認する）
+- 版を持たないリポジトリ（tauri-kit）の、自分自身への固定（README の例）は、タグを付けた後にしか上げられないので、いつも警告にする
+- 次は、いつも失敗にする: 存在しない版、公開前の版、同じリポジトリへの固定がリポジトリの中で食い違う、`package-lock.json` が `package.json` の固定と違う版を持つ（ビルドは lock の古い版を使う）、Android の版の違い
 - Android の版（Android Gradle plugin・Gradle・compileSdk・targetSdk・NDK・Java）は、works の [android.json](../android.json) の表にそろえる。`check-pins` が、`build.gradle.kts`・`gradle-wrapper.properties`・ワークフローの `java-version` などを表と照らし合わせる（`--fix` で書き換える）。minSdk はアプリごとに違うので、[apps.json](../apps.json) の `androidMinSdk` に書き、`check-app` が照らす。Java は、CI も文書も 21
 - `actions/*` 以外のアクション（`gradle/actions/setup-gradle`・`android-actions/setup-android`・`tauri-apps/tauri-action` など）も、`@vN`（メジャーの版）で固定しているものは、`check-pins` が最新のメジャーと比べる。`@stable`・コミットの SHA・`@vN.M` の固定は見ない。メジャーを上げるときは、変更点（破壊的な変更）を読んでからにする
 - ライブラリの `peerDependencies` は、使える最小の版を範囲（`>=`）で書く。最新にそろえるのは、`devDependencies` とアプリの依存

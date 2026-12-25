@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { changedFiles, cleanEnv, commandKind, isRelevant, parseYaml, plan, pushedRefs, runSteps, takeSlot } from './check-push.mjs';
+import { changedFiles, cleanEnv, commandKind, isRelevant, parseYaml, plan, pushedRefs, pushedVersionTags, runSteps, takeSlot } from './check-push.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = join(ROOT, 'scripts', 'check-push.mjs');
@@ -149,6 +149,19 @@ test('tags and deletions are not checked', () => {
     '',
   ].join('\n');
   assert.deepEqual(pushedRefs(input).map((r) => r.remoteRef), ['refs/heads/main']);
+});
+
+test('only new or moved version tags are checked as a release', () => {
+  const sha = 'a'.repeat(40);
+  const zero = '0'.repeat(40);
+  const input = [
+    `refs/tags/v1.2.3 ${sha} refs/tags/v1.2.3 ${zero}`,
+    `refs/tags/v1.2.4-beta.1 ${sha} refs/tags/v1.2.4-beta.1 ${zero}`,
+    `refs/tags/plugin-fixplor-v1.0.0 ${sha} refs/tags/plugin-fixplor-v1.0.0 ${zero}`,
+    `(delete) ${zero} refs/tags/v1.0.0 ${sha}`,
+    `refs/heads/main ${sha} refs/heads/main ${zero}`,
+  ].join('\n');
+  assert.deepEqual(pushedVersionTags(input).map((t) => t.name), ['v1.2.3', 'v1.2.4-beta.1']);
 });
 
 test('a push without changes is not checked; an unknown remote commit counts every file', () => {
