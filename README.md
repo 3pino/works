@@ -47,8 +47,8 @@
 ## 文書
 
 - [docs/packages.md](docs/packages.md): 共通パッケージの早見表と、どこに置くか
-- [docs/release.md](docs/release.md): GitHub Releases で出す手順と決まり
-- [docs/conventions.md](docs/conventions.md): 文書の置き場所・確認した版の書き方など、全リポジトリ共通の決まり
+- [docs/release.md](docs/release.md): GitHub Releases で出す手順とルール
+- [docs/conventions.md](docs/conventions.md): 文書の置き場所・確認した版の書き方など、全リポジトリ共通のルール
 
 ## ツール
 
@@ -62,7 +62,7 @@
 | [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字・言い回し・画面の言葉）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す |
 | [scripts/check-app.mjs](scripts/check-app.mjs) | アプリのリポジトリを [apps.json](apps.json) と照らし合わせる（`check-app <id>`: `icon.svg`・`--hue`・識別子・更新の鍵・作る OS・Linux のウィンドウのアイコン）。ui-kit-web では `check-app --brand-icons src/brandIcons.ts` |
 | [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino のリポジトリと `actions/*` の固定が最新の版か、`package-lock.json` がその版を持っているか、Android の版が [android.json](android.json) と同じかを確認する（`--fix` で書き換える）。古いだけの固定は、版を公開するとき以外は警告（[conventions.md](docs/conventions.md) の「依存の版」） |
-| [scripts/check-push.mjs](scripts/check-push.mjs) | `ci.yml` の検査のうちコンパイルの要らないものと、Rust の clippy・試験（[check-rust](scripts/check-rust.mjs)）を、コミットに対して動かす（[hooks/pre-push](hooks/pre-push) が push のたびに使う。[決まり](docs/conventions.md#push-の前の検査)） |
+| [scripts/check-push.mjs](scripts/check-push.mjs) | `ci.yml` の検査のうちコンパイルの要らないものと、Rust の clippy・試験（[check-rust](scripts/check-rust.mjs)）を、コミットに対して動かす（[hooks/pre-push](hooks/pre-push) が push のたびに使う。[仕様](docs/conventions.md#push-の前の検査)） |
 | [scripts/retry-transient.sh](scripts/retry-transient.sh) | 一時的な失敗（429・5xx など）を待ってやり直す |
 
 
