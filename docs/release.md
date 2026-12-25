@@ -150,7 +150,7 @@ jobs:
           latest-json: false
 ```
 
-## 決まり
+## ルール
 
 - **版**: 1.2.3 の形（ベータ版は 1.2.3-beta.1）。`version-files.txt` の全ファイルで同じ値にする。タグは先頭に `v`
 - **名前**: 配布物は `<app>_<版>_amd64.deb`・`<app>_<版>_x64-setup.exe`・`<app>_<版>_android-arm64.apk`。`latest.json` を作るツールと、アプリの更新（`apk-updater`）がこの名前を前提にする

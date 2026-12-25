@@ -14,7 +14,7 @@
 | [`@3pino/app-kit-web`](https://github.com/3pino/app-kit-web) | **アプリの土台**（TS＋Svelte） | プラットフォーム判定・ストレージ・Tauri 呼び出し・トースト・確認・戻る操作・更新・設定画面 |
 | [`@3pino/viewer-kit-web`](https://github.com/3pino/viewer-kit-web) | **拡大表示**（Svelte） | 写真・PDF・ライブ映像の全画面（前後移動・スワイプ・ピンチ） |
 
-このリポジトリ（`works`）は、パッケージではなく、アプリの作り方・出し方の決まりとツールの置き場です（[release.md](release.md)・[conventions.md](conventions.md)）。
+このリポジトリ（`works`）は、パッケージではなく、アプリの作り方・出し方のルールとツールの置き場です（[release.md](release.md)・[conventions.md](conventions.md)）。
 
 ファイルエクスプローラーの部品 `@3pino/explorer-kit` は、Fixplor のみが使うので、この一覧には入れません。fixplor の中のパッケージ（[`packages/explorer-kit`](https://github.com/3pino/fixplor/tree/main/packages/explorer-kit)）で、単独のリポジトリはありません。
 
@@ -70,7 +70,7 @@ graph LR
 4. **写真・PDF の全画面表示** → `viewer-kit-web`
 5. **特定のアプリの言葉・仕組み** → どれにも入れず、アプリ側
 
-## 取り込むときの共通の決まり
+## 取り込むときの共通のルール
 
 - どれも **ソースのまま**配る（ビルド済みの JS は無い）。取り込む側の Vite が変換する
 - 取り込む側の `vite.config.ts` で `optimizeDeps.exclude` に入れる

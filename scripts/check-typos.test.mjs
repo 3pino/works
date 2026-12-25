@@ -238,23 +238,29 @@ test('noun: a verb stem used as a noun, expanded to a re: entry', () => {
   assert.throws(() => parseList('word\tnoun:(選び\tx\n'), /invalid pattern/);
 });
 
-/** Whether the shared `word` rules for `word` (a noun or a fixed word) find the line `text` of a document */
-function sharedFinds(word, text) {
-  const list = parseList(readFileSync(new URL('./typos.tsv', import.meta.url), 'utf8')).filter(
-    (e) => e.kind === 'word' && (e.label ?? e.bad).endsWith(word),
-  );
-  assert.ok(list.length > 0, word);
+/** The literal word of an entry: 直し for noun:(?<!…)直し, 送り元 for re:(?<!…)送り元, 待ち for alone:待ち */
+const wordOf = (e) => (e.label ?? e.bad).replace(/\(\?<?[!=](?:[^()]|\([^()]*\))*\)/g, '').replace(/^(noun|alone|re):/, '');
+
+/** Whether the shared `word` rules for `words` (a word or a list of them) find the line `text` of a document */
+function sharedFinds(words, text) {
+  const all = parseList(readFileSync(new URL('./typos.tsv', import.meta.url), 'utf8')).filter((e) => e.kind === 'word');
+  const list = [words].flat().flatMap((w) => {
+    const entries = all.filter((e) => wordOf(e) === w);
+    assert.ok(entries.length > 0, w);
+    return entries;
+  });
   return findTypos({ files: ['README.md'], readFile: () => text, list }).length > 0;
 }
 
-function assertFinds(word, { yes, no }) {
-  for (const s of yes) assert.ok(sharedFinds(word, s), `${word}: not found in ${s}`);
-  for (const s of no) assert.ok(!sharedFinds(word, s), `${word}: found in ${s}`);
+function assertFinds(words, { yes, no }) {
+  for (const s of yes) assert.ok(sharedFinds(words, s), `${words}: not found in ${s}`);
+  for (const s of no) assert.ok(!sharedFinds(words, s), `${words}: found in ${s}`);
 }
 
 test('the shared list: 直し as a noun is found; the verb forms and the compounds are not', () => {
-  assertFinds('直し', {
+  assertFinds(['直し', '手直し'], {
     yes: [
+      '追加と直し。', '（直し）', '[直し](x.md)', '直しなので', '直しごとに', '直し時に', '小さい直し\'',
       '直しを入れる', '直しを入れました', '直しが要る', '直しがいる', '直しの差分', '手直し', '手直しする', 'この直し',
       'レビューの直し。', 'レビューの直し', '小さい直し 3 件', '大きな直し。', '残る直し、', '同じ直しを当てる',
       '直しは別の PR で', '直しも含めた', '直しに時間がかかる', '直しになります', '直しと試験を足した', '直しで壊れた',
@@ -302,6 +308,105 @@ test('the shared list: 見張り・使い回し・落とし先・決め打ち', 
   });
   assertFinds('落とし先', { yes: ['落とし先の近く'], no: ['落とす前に', '落としどころ', 'ドロップ先'] });
   assertFinds('決め打ち', { yes: ['US 配列決め打ち', '決め打ちしない'], no: ['決める', '決め手'] });
+});
+
+test('the shared list: the 〜直し compounds are found as nouns; their verb forms are not', () => {
+  assertFinds('読み直し', {
+    yes: ['読み直しが必要', '設定の読み直し。', '読み直しの間引き', 'ファイルの読み直しなし', '読み直し中', '（読み直し）', '保存と読み直し。'],
+    no: ['読み直して', '読み直した', '読み直します', '一覧を読み直し、反映する', '読み直しても', '読み直したら', '登録も読み直しもしない', '再読み込み'],
+  });
+  assertFinds('作り直し', {
+    yes: ['作り直しになる', '作り直し中', '強制の作り直し）', '画面の作り直し'],
+    no: ['作り直して', '作り直します', '超えたら作り直し、削除する', '作り直した', '作り直すとき', '作り直してはいけない'],
+  });
+  assertFinds('送り直し', { yes: ['送り直しを防ぐ', '方針の送り直しの依頼'], no: ['送り直していない', 'あとで送り直す', '送り直します'] });
+  assertFinds(['つなぎ直し', '繋ぎ直し'], {
+    yes: ['つなぎ直しのたびに', 'つなぎ直し・回線の切り替え', '繋ぎ直しが必要'],
+    no: ['つなぎ直して', 'つなぎ直したら', '切れたらつなぎ直し、やり直す', 'つなぎ直します'],
+  });
+  assertFinds('選び直し', {
+    yes: ['画面の選び直しは', '選び直しではない'],
+    no: ['選び直して', '選び直したあと', '選び直していれば', 'お選び直しください', '選び直す'],
+  });
+  assertFinds('撮り直し', { yes: ['撮り直しと、', '撮り直しを求める'], no: ['撮り直したりはしない', '撮り直して', '撮り直す'] });
+  assertFinds('開き直し', {
+    yes: ['開き直しを待ちません', 'タブの開き直し。'],
+    no: ['開き直して', '開き直したとき', '開き直しても', '開き直しました', '削除して開き直し、その後'],
+  });
+  assertFinds('入れ直し', {
+    yes: ['入れ直しは不要', '入れ直しになる', '自動更新できない（入れ直し）', '手動の入れ直し'],
+    no: ['入れ直してください', '入れ直してもらう', '入れ直したもの', 'dpkg -i で入れ直します'],
+  });
+  assertFinds('直し方', {
+    yes: ['直し方の案', '原因と直し方を出す', '直し方: x', '## 直し方', 'はみ出すときの直し方）'],
+    no: ['書き直し方', '見直し方', 'やり直し方', '直し方針', '直して'],
+  });
+});
+
+test('the shared list: sending, matching and 写し are found as nouns; other words with them are not', () => {
+  assertFinds('送り元', { yes: ['送り元の IP', '送り元を確認する'], no: ['見送り元', '送信元', '送り、元に戻す'] });
+  assertFinds('送り先', { yes: ['送り先を指定', '進捗の送り先。'], no: ['見送り先', '早送り先', '申し送り先', '送信先'] });
+  assertFinds('送り主', { yes: ['送り主のアイコン'], no: ['送信者'] });
+  assertFinds('送り手', { yes: ['送り手ごとに', '中継（送り手）'], no: ['送り手順', '早送り手段', '送信側', '見送り手当'] });
+  assertFinds('突き合わせ', {
+    yes: [
+      '添付の突き合わせ。', '突き合わせに失敗した', '突き合わせ待ち', '突き合わせキュー', '突き合わせ用のキュー', '突き合わせ処理',
+      '## 突き合わせ',
+    ],
+    no: [
+      '実装と突き合わせる', '突き合わせて', '突き合わせない', '突き合わせます', '二つを突き合わせ、差分を出す', '突き合わせた結果', '突き合わせれば',
+    ],
+  });
+  assertFinds('写し', {
+    yes: [
+      '写しを捨てる', '設定の写し（起動を速くする）', '写しが古い', 'WebView が持つ写し（以前の版）', '画面に出さない写し（resize）', '前の行の写し。',
+      '写し先を選ぶ', 'works の hooks の写し）。',
+    ],
+    no: [
+      '写して', '写してから', '写し出す', '写し出した画面', '写し終えてから', '写し取る', '写真を撮る', '書き写し', '生き写しだ', '丸写しを避ける', '描写しか', '複写し。',
+      '写し方', '写しながら', '写します',
+    ],
+  });
+});
+
+test('the shared list: 待ち only on its own; 答え and 決まり as nouns', () => {
+  assertFinds('待ち', {
+    yes: [
+      '3 秒の待ちで判定する', '待ちを入れる', '（待ちが残らない）', '要求を待ちにする', '待ち・予約・撮り中', '閉じる待ちの上限', '使う待ちの単位', 'メニューの待ちが動く',
+      '確保も待ちも起こさない', '固定の待ちなし', '## 待ち', '| 待ち |', '**待ち**: x', '// 待ちを捨てる',
+    ],
+    no: [
+      // compounds
+      '順番待ち', '送信待ち', '確認待ち', 'ロック待ち', '書込み待ち', 'GPU待ち', 'GPU 待ち', '5 秒待ち', '突き合わせ待ち', '**確認**待ち',
+      '待ち時間', '待機時間', '待ち受け', '待ち行列',
+      // the verb 待つ
+      '完了を待ち、', '完了を待ちます', '少し待ちます', 'お待ちください', '待ち続ける', '待ちすぎたら', 'ブロッキング待ちして', '応答を待ちながら', 'ここで待ち、',
+      '完了を待ちに行く', '待ちに待った',
+      // a mention of the word
+      '「待ち」という語',
+    ],
+  });
+  assertFinds('答え', {
+    yes: ['答えを返す', '答えが無い', '利用者の答え。', '「直す」の答えを決める', '答えのうち', '| 答え |', 'サーバーの答え（x）'],
+    no: ['答える', '答えて', '答えない', '答えた', '要求に答え、', 'お答えします', '口答えする', '受け答えの', '答え合わせ', '答え方', '答え続ける', '答えきれない', 'すぐ答え、'],
+  });
+  assertFinds('決まり', {
+    yes: [
+      '名前の決まり', '決まりに合わない', '## 決まり', '決まりごと', '手順と決まり', '見え方と決まり。', '入れる・外す決まり。', 'Android の決まりなので', '`put` の決まりどおり',
+      '[決まり](docs/a.md)', '決まり: 元の場所', '欄の場所。決まり（保存）',
+    ],
+    no: [
+      '値が決まり、', '自動で決まります', '決まりました', '決まらない', '決まって', '決まった言い回し', '値の決まり方', '決まり文句', 'お決まりの', '本決まりになる',
+      '順に決まり、設定の一覧', '一つに決まりません',
+    ],
+  });
+});
+
+test('alone: a word on its own, expanded to a re: entry', () => {
+  const [entry] = parseList('word\talone:待ち\t待機\n');
+  assert.equal(entry.label, 'alone:待ち');
+  assert.match(entry.bad, /^re:/);
+  assert.match(formatReport(search({ 'a.ts': '// 待ちを入れる\n' }, 'word\talone:待ち\t待機\n')), /^"alone:待ち" -> "待機" \(word\)$/m);
 });
 
 test('the shared list: nouns in docs, comments and strings; the ui rules still check the screen text', () => {
