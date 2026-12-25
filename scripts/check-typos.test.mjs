@@ -228,3 +228,93 @@ test('the shared ui rules: short written words are found in each form; other ver
   ];
   for (const s of ok) assert.ok(!found(s), s);
 });
+
+test('noun: a verb stem used as a noun, expanded to a re: entry', () => {
+  const [entry] = parseList('word\tnoun:(?<!お)選び\t選択\n');
+  assert.equal(entry.label, 'noun:(?<!お)選び');
+  assert.match(entry.bad, /^re:\(\?<!お\)選び\(\?=/);
+  assert.match(formatReport(search({ 'a.ts': '// 選びを外す\n' }, 'word\tnoun:選び\t選択\n')), /^"noun:選び" -> "選択" \(word\)$/m);
+  assert.throws(() => parseList('word\tnoun:(?<!お)\tx\n'), /typos\.tsv:1: invalid pattern: noun: needs a word/);
+  assert.throws(() => parseList('word\tnoun:(選び\tx\n'), /invalid pattern/);
+});
+
+/** Whether the shared `word` rules for `word` (a noun or a fixed word) find the line `text` of a document */
+function sharedFinds(word, text) {
+  const list = parseList(readFileSync(new URL('./typos.tsv', import.meta.url), 'utf8')).filter(
+    (e) => e.kind === 'word' && (e.label ?? e.bad).endsWith(word),
+  );
+  assert.ok(list.length > 0, word);
+  return findTypos({ files: ['README.md'], readFile: () => text, list }).length > 0;
+}
+
+function assertFinds(word, { yes, no }) {
+  for (const s of yes) assert.ok(sharedFinds(word, s), `${word}: not found in ${s}`);
+  for (const s of no) assert.ok(!sharedFinds(word, s), `${word}: found in ${s}`);
+}
+
+test('the shared list: 直し as a noun is found; the verb forms and the compounds are not', () => {
+  assertFinds('直し', {
+    yes: [
+      '直しを入れる', '直しを入れました', '直しが要る', '直しがいる', '直しの差分', '手直し', '手直しする', 'この直し',
+      'レビューの直し。', 'レビューの直し', '小さい直し 3 件', '大きな直し。', '残る直し、', '同じ直しを当てる',
+      '直しは別の PR で', '直しも含めた', '直しに時間がかかる', '直しになります', '直しと試験を足した', '直しで壊れた',
+      '直し漏れ', '直し忘れ', '直し残し', '直し案', '直し済み', '直し中です', '直し前の画面', '直し後の確認', '直し待ち', '直し不要',
+      '直し: パス', '## 直し', '- 直し', '| 直し |', '**直し**: x', '// 直し（task_1）', ' * 直し', '# 検査の追加と直し',
+      '追加と直し（task_1）', '直し・試験', 'バグ直し', 'テスト直し。', '少し直しが必要', 'かなり直しが要る', 'それぞれ直しを入れる',
+      '今回の直しで入った', '直しします', 'PR の直し 1〜3', '画面の文言直し', '誤字直し。', '## 文言直し（task_1）',
+    ],
+    no: [
+      // verb forms, 直し、 after an object included
+      '直して', '直した', '直しました', '直します', '直しません', '直してください', '直したら', '直したい', 'パスを直し、', '値を直し。',
+      'A を B に直し、送る', '前回直し、次回確認', 'ちゃんと直し、試験を足す', '直しにくい', '直しやすい', '直しがちな', '直しがたい',
+      '直しとく', '直しといて', '直しときます', '直しに行く', '直しに来た', '直しにかかる', '直しながら', '直しつつ', '直しすぎ', '直しそう',
+      '直し始める', '直しはじめた', '直し終えた', '直し切れない', '直し合う', '直し忘れても', '直し残した', '直しだした', '直しもしない',
+      // compounds
+      'やり直しを入れる', '見直しの結果', '書き直しは', '作り直しを', '読み直しが', '起動し直しの', 'つなぎ直しは', '入れ直しに', '開き直しを',
+      '選び直しは', '送り直しを', '立て直しを', '出直しに', '言い直しを', '使い直しは', '考え直しが', '組み直しの', '呼び直しを', '持ち直しは',
+      '付け直しを', '決め直しの', '混ぜ直しを', '閉じ直しの',
+      '## 見直し', '## 見直し（task_1）', '設計の見直し', '内容を出直し。', '今回直し、次は確認', '全部直し（3f91e4f）、push した', '値を直し中身を確認',
+      // 直し方, a mention of the word, other words with 直
+      '直し方', '直し方の案', '直し方: x', '「直し」という語', '素直に', '正直しんどい', '垂直しか', '仲直り', '直接', '直後', '直書き',
+    ],
+  });
+});
+
+test('the shared list: 選び and 撮り as nouns are found; the verbs, お選び and compounds are not', () => {
+  assertFinds('選び', {
+    yes: ['選びを外す', '選びに足す', '選びの操作', '選びは保つ', '選びが変わる', '項目の選び。', '選び中', 'この選び', '選び・切り取り', 'アプリ選びの画面'],
+    no: ['選ぶ', 'から選び、', 'を選びます', '選びました', 'お選びください', 'お選びになる', '選び方', '選び直し', '選び出し', '選び取る', '選びとる', '選びながら', '選びやすい', '選びに行く', '「選び」は'],
+  });
+  assertFinds('撮り', {
+    yes: ['撮りの要求', '撮りを止めない', '撮りが始まる', '撮り中', '画面の撮り。', '撮りのスレッド'],
+    no: ['撮ります', '撮り直し', '撮り直す', '撮り始める', '撮り方の設定', '撮りながら', '自撮りの画像', '隠し撮りは', '1 枚のみ撮り、', '撮っています', '撮影'],
+  });
+});
+
+test('the shared list: 見張り・使い回し・落とし先・決め打ち', () => {
+  assertFinds('見張り', {
+    yes: ['見張りを止める', '出力の見張り。', '1 回分の見張り', '見張り役', '見張りが気づく', '受信の見張り（idle）'],
+    no: ['見張ります', '見張り続ける', '見張りながら', '見張っている', '状態を見張り、', '監視'],
+  });
+  assertFinds('使い回し', {
+    yes: ['接続の使い回し）', '（認証・使い回し）。', '使い回しを避ける', 'パスワードの使い回し'],
+    no: ['使い回して', '接続を使い回し、', '使い回します', '使い回す', '再利用'],
+  });
+  assertFinds('落とし先', { yes: ['落とし先の近く'], no: ['落とす前に', '落としどころ', 'ドロップ先'] });
+  assertFinds('決め打ち', { yes: ['US 配列決め打ち', '決め打ちしない'], no: ['決める', '決め手'] });
+});
+
+test('the shared list: nouns in docs, comments and strings; the ui rules still check the screen text', () => {
+  const list = parseList(readFileSync(new URL('./typos.tsv', import.meta.url), 'utf8'));
+  const files = {
+    'src/a.ts': "// レビューの直し\nconst a = '直しの差分';\nconst b = '直せません'; // 直した\n",
+    'README.md': '直しが要る\n',
+    'src/a.test.ts': "const a = '直しの差分';\n",
+  };
+  const hits = findTypos({ files: Object.keys(files), readFile: (f) => files[f], list })
+    .map((r) => [r.entry.kind, r.hits.map((h) => `${h.file}:${h.line}`)]);
+  assert.deepEqual(hits, [
+    ['word', ['src/a.ts:1', 'src/a.ts:2', 'README.md:1']],
+    ['ui', ['src/a.ts:2', 'src/a.ts:3']],
+  ]);
+});
