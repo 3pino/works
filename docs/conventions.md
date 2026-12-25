@@ -29,11 +29,12 @@
 ### ローカルの作業用ファイル
 
 - AI への指示は `AGENTS.md` に書き、 .gitignore に登録する（git に入れない）。AI の道具の設定・スキル（`.pi/`）も同じ
-- ユーザーからの指摘は、**親フォルダ（`~/orca/projects/3pino-works/`）の `FEEDBACKS.md` の 1 か所**に書く（git に入れない）。アプリごとには分けない。公開する文書では、この 2 つのファイルに触れない。
-  - 見出しは `## アプリ名: タイトル`（表示名: Pinohub・Disnans・Fixplor・Offsave・Kakiume・Widfull・3pino Works Server。共有のリポジトリは「共通パッケージ」、全体は「3pino Works」）。書く人がアプリ名を省いた場合は AI が内容から決める（判断できないときのみ聞く）。複数のリポジトリにかかるときは、主な 1 つを付け、他は `対応` に書く
-  - AI は、アプリのリポジトリで作業するとき、このファイルからそのアプリの項目を読む（各リポジトリの `AGENTS.md` に、そう書く）。対応したら、同じ項目に `対応` と `状態` を書く
-  - 先送りにする項目（「いつか」「あとで」）は、末尾の `# いつか` の下に置く
-  - 計画の詳細は `plans/` にまとめ、項目には状態と `詳細:` の参照を残す。ユーザーが確認済みと伝えた項目は `FEEDBACKS.md` から消す。
+
+### ユーザーからの指摘
+
+- ユーザーからの指摘は、非公開のリポジトリの Issue に書く。書き方と状態の決まりは、そのリポジトリの README に従う。
+- 公開する文書・PR・commit に、その Issue のリンクや内容をそのまま書かない。
+- 計画の詳細は、親フォルダの `plans/` にまとめる。
 
 ## 日本語の表現
 - 「端末」ではなく「デバイス」（CLI/TUI の terminal の意味なら「ターミナル」）を使う <!-- check-typos:ignore -->
@@ -106,7 +107,7 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 ## 誤字
 
 - 誤字を見つけたら、文書やコードを直し、works の `scripts/typos.tsv` に `typo<TAB>誤り<TAB>正しい語` を足す（アプリにしか無い語や表現の決まりは、そのアプリの `scripts/typos.tsv`）。`check-typos` が、CI で同じ誤字を見つける。commit の前にも、pre-commit のフックで動かす。works の [hooks/pre-commit](../hooks/pre-commit) をリポジトリの `.githooks/pre-commit` に写し、各自が初回に `git config core.hooksPath .githooks` を実行する（CONTRIBUTING.md に書く）。フックは `check-typos --staged`（ステージした内容のみを見る）を動かす
-- `check-typos` は git 管理のファイルのみを探す。git 管理していないメモ（`FEEDBACKS.md` など）は見ないので、書いたあと自分で読む
+- `check-typos` は git 管理のファイルのみを探す。git 管理していないメモ（`plans/` など）は見ないので、書いたあと自分で読む
 
 ## push の前の検査
 
