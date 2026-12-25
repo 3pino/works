@@ -13,6 +13,10 @@
 //   ui:   the words of the screens. Searched in code files only (as `word`), but not in their comments: the strings and
 //         the markup, what a user can read. Docs are not searched. For words that are fine in a note for developers.
 // The word may be a regular expression: write `re:` first (e.g. `re:サーバ(?!ー)` finds サーバ but not サーバー).
+// Write `noun:` first for a verb stem used as a noun (`noun:直し`). It is found before a particle or a noun suffix
+// (直しを入れる・直し漏れ) and at the end of a phrase, a label or a heading (レビューの直し。・## 直し), but not in the verb
+// forms (直して・直した・直し、). Lookbehinds may come before the word to leave compounds out (`noun:(?<!お)選び` leaves
+// お選びください out).
 // A line containing `check-typos:ignore` is skipped (e.g. an exact quote of a message from another product;
 // in markdown, add it as an HTML comment: <!-- check-typos:ignore -->).
 // Exit code: 1 if anything is found, 2 if a list is invalid, 0 otherwise.
@@ -29,10 +33,52 @@ const SKIPPED_FOR_WORDS = /(^|\/)(tests?|__tests__|gen)\/|\.(test|spec)\.[^/]+$|
 const IGNORE_MARKER = 'check-typos:ignore';
 /** `re:<pattern>` in the word column is a regular expression (e.g. `re:サーバ(?!ー)` finds サーバ but not サーバー). */
 const REGEX_PREFIX = 're:';
+/** `noun:<lookbehinds><word>`: a verb stem used as a noun. parseList turns it into a `re:` entry (see nounPattern). */
+const NOUN_PREFIX = 'noun:';
+/** What follows a noun and not a verb. Verb forms such as 直しにくい・直しがち・直しとく are left out. */
+const AFTER_NOUN = [
+  // particles
+  'を', 'が(?!ち|た[いくかけ]|てら|い[がのもは])', 'は(?!じ[まめ]|し[なま])', 'の', 'に(?!く|き|い|行|来|か[かけ](?!わ))',
+  'も(?!し[なまてた])', 'や(?!す)', 'と(?![るりれろらっ]|く|き(?!は)|こ[うっ]|い[たてなと]|け)', 'で', 'へ', 'から', 'より', 'まで',
+  // the copula, other particles and する
+  'だ(?![しすせそさ])', 'なら(?!い)', 'など', 'ばかり', 'すら', 'さえ(?!れ)', 'し(?:か(?![けねぶ])|ま|て|た|な[いか]|よう)', 'する', 'すれ',
+  // noun suffixes
+  '案', '版', '漏れ(?![るてた])', '忘れ(?![るてたなずま])', '残し(?![てたま])', '先(?!に)', '済', '中(?![身央])', '前', '後', '待ち', '分(?!け)',
+  '点', '作業', '内容', '箇所', '量', '方針', '番', '役', '不要', '必要', '可能', '不可', 'なし', '無し', 'あり', 'コミット', ' ?PR',
+  // a label, an item of a list
+  '[：:・]',
+].join('|');
+/** What a noun that ends a phrase can follow (レビューの直し。・小さい直し 3 件) */
+const BEFORE_NOUN = 'の|な|る|(?<!ま)た|・|同じ|(?:小さ|大き|細か|軽|重|短|長|古|多|少な|良|よ)い';
+const PHRASE_END = '[。、，．！？!?）)」』】\\]（(・/／｜|\\s0-9０-９]|$|-->|\\*\\*';
+/** The start of a line, after a list, heading, comment or table mark */
+const LINE_START = '^\\s*(?:(?:[-*+>]|#{1,6}|\\d+\\.|//[/!]?|/\\*{1,2}|<!--)\\s*)?(?:\\*\\*)?|\\|\\s*(?:\\*\\*)?';
+const LABEL_END = '\\s*(?:$|[：:（(|｜]|\\*\\*|-->)';
 /** The root README.md and docs/, except design / proposals / development / release. */
 const DOC_FILE = /^(README\.md|docs\/(?!(design|proposals|development|release)\b).*\.md)$/;
 
-/** Parses typos.tsv into [{ kind, bad, good }]. Throws on an unknown kind. */
+/** The regular expression of a `noun:` entry. The word is the literal text after the lookbehinds. */
+function nounPattern(source) {
+  const word = /[^()[\]{}|?*+.\\^$<>=!]*$/.exec(source)[0];
+  if (!word) throw new Error('noun: needs a word after its lookbehinds');
+  return [
+    `${source}(?=${AFTER_NOUN})`,
+    `(?<=${BEFORE_NOUN})${word}(?=${PHRASE_END})`,
+    `(?<=[ァ-ヶーA-Za-z])${word}(?=${PHRASE_END})`,
+    // a compound noun (文言直し。); before 、 or （ a kanji is often an adverb of the verb (今回直し、)
+    `(?<=[一-龠])${source}(?=[。）)」』】|｜]|\\s*$)`,
+    `(?<=${LINE_START})${word}(?=${LABEL_END})`,
+    // the end of a heading (with a parenthesis after it)
+    `(?<=^#{1,6}\\s.*)${source}(?=\\s*(?:$|[（(]))`,
+    // 「追加と直し（…）」 (ちゃんと直し、 is a verb, so only before a parenthesis)
+    `(?<=と)${word}(?=\\s*[（(])`,
+  ].join('|');
+}
+
+/**
+ * Parses typos.tsv into [{ kind, bad, good }]. A `noun:` entry comes back as a `re:` one, with `label` (as written).
+ * Throws on an unknown kind or an invalid pattern.
+ */
 export function parseList(text) {
   const entries = [];
   text.split('\n').forEach((line, i) => {
@@ -40,14 +86,14 @@ export function parseList(text) {
     const [kind, bad, good = ''] = line.split('\t');
     if (!KINDS.includes(kind)) throw new Error(`${LIST_PATH}:${i + 1}: unknown kind: ${kind}`);
     if (!bad) throw new Error(`${LIST_PATH}:${i + 1}: missing the word to look for`);
-    if (bad.startsWith(REGEX_PREFIX)) {
-      try {
-        new RegExp(bad.slice(REGEX_PREFIX.length), 'u');
-      } catch (e) {
-        throw new Error(`${LIST_PATH}:${i + 1}: invalid pattern: ${e.message}`);
-      }
+    let pattern = bad;
+    try {
+      if (bad.startsWith(NOUN_PREFIX)) pattern = REGEX_PREFIX + nounPattern(bad.slice(NOUN_PREFIX.length));
+      if (pattern.startsWith(REGEX_PREFIX)) new RegExp(pattern.slice(REGEX_PREFIX.length), 'u');
+    } catch (e) {
+      throw new Error(`${LIST_PATH}:${i + 1}: invalid pattern: ${e.message}`);
     }
-    entries.push({ kind, bad, good });
+    entries.push(pattern === bad ? { kind, bad, good } : { kind, bad: pattern, good, label: bad });
   });
   return entries;
 }
@@ -219,7 +265,7 @@ export function formatReport(results) {
   if (results.length === 0) return 'No typos or wording violations.';
   const lines = [];
   for (const { entry, hits } of results) {
-    lines.push(`"${entry.bad}" -> "${entry.good}" (${entry.kind})`);
+    lines.push(`"${entry.label ?? entry.bad}" -> "${entry.good}" (${entry.kind})`);
     for (const h of hits) lines.push(`  ${h.file}:${h.line}: ${h.text}`);
   }
   return lines.join('\n');
