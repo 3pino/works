@@ -63,7 +63,7 @@ git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここ�
 | --- | --- | --- |
 | `desktop-release` | 署名つきの配布物（`tauri-action`）。タグのときは `release-id` の下書きへ載せる。`latest.json` は書かない。手動実行ではビルドのみ（`upload-artifact: true` で成果物として 14 日残す） | `release.yml`（Linux・Windows） |
 | `desktop-check` | `tauri build --no-bundle`（鍵は要らない） | `ci.yml` |
-| `android-release` | 署名つきの APK（aarch64）。タグのときは下書きへ載せる | `release.yml` |
+| `android-release` | 署名つきの APK（aarch64）と、R8 の [`mapping.txt`](#android-のスタックを復元する)。タグのときは下書きへ載せる | `release.yml` |
 | `android-debug` | デバッグの APK と、Kotlin の単体テスト（`gradle-tests`） | `ci.yml` |
 
 他の入力: `rust-workspaces`・`cache-key`（Rust のキャッシュ。タグのときは保存しない。他のタグから読めないため）、`rust-components`（`clippy` など）、`updater-artifacts`（タグのときのみ `createUpdaterArtifacts` を `true` にする。鍵の無いビルドを通すため）、`sdk-packages`、`android-target`、`ndk-version`・`java-version`（既定は [android.json](../android.json) と同じ）。
@@ -168,6 +168,7 @@ jobs:
 - [`scripts/release-version.mjs`](../scripts/release-version.mjs)（`release-version bump <X.Y.Z>`・`release-version check [<vX.Y.Z>]`）: 上の「版を上げる」
 - [`scripts/release-create-draft.sh`](../scripts/release-create-draft.sh) `<TAG> <NAME> <REPO> [BODY]`: 下書きを作って、ID を出す
 - [`scripts/release-latest-json.sh`](../scripts/release-latest-json.sh) `<TAG> <VERSION> <REPO> <APP> [BUNDLES]`: 下書きの `.sig` から `latest.json` を作る（`BUNDLES` は「出す形式」の `bundles`）
+- [`scripts/release-android-mapping.sh`](../scripts/release-android-mapping.sh) `<APK> <MAPPING> <OUT>`: R8 が作った APK なら、同じビルドの `mapping.txt` かを確認して圧縮する（`tauri-build` が使う）
 - [`scripts/retry-transient.sh`](../scripts/retry-transient.sh) `<command> [args...]`: Maven の 429・5xx や、Gradle のプラグインを取得できないときなど、一時的な失敗のときのみ、待ってやり直す（既定は 5 回・合計約 10 分。どのリポジトリにも無いプラグインの版は、やり直さない）（`tauri-build` が使う）
 
 ## 出したあとの確認
@@ -177,3 +178,22 @@ curl -sL https://github.com/3pino/<app>/releases/latest/download/latest.json | j
 ```
 
 期待する版と、アプリが出す形式の platform（既定の 2 つなら 3 つ）が出れば、アプリはこの版を見つけられる。
+
+## Android のスタックを復元する
+
+R8 を使うアプリの APK では、`crash.log`・`native.log` のスタックの行番号が、ソースの行と違う（一部のクラス名と関数名も短くなる）。`tauri-build`（`android-release`）は、公開する APK と同じビルドの `mapping.txt` を、`<app>_<版>_android-arm64-mapping.txt.gz` としてリリースに添付する。R8 を使うのに `mapping.txt` が無いときは、リリースを失敗にする。
+
+1. 版を確認する（`crash.log` は項目の `version:`、`native.log` はレポートの版）
+2. その版の `mapping.txt` を取り、`# pg_map_id` がスタックの `r8-map-id-` の後ろと同じことを確認する。`retrace` は照合せず、別の版のファイルでは誤った行に復元する
+
+   ```sh
+   gh release download v<版> -R 3pino/<app> -p '*-mapping.txt.gz'
+   gunzip <app>_<版>_android-arm64-mapping.txt.gz
+   grep -m1 pg_map_id <app>_<版>_android-arm64-mapping.txt
+   ```
+
+3. `crash.log`・`native.log` のスタックをファイルにし、`retrace`（Android SDK の command-line tools）を動かす。ログの他の行は、そのまま出る
+
+   ```sh
+   "$ANDROID_HOME/cmdline-tools/latest/bin/retrace" <app>_<版>_android-arm64-mapping.txt stack.txt
+   ```

@@ -5,7 +5,8 @@ description: >
   job: desktop-release  the signed bundles; on a tag they go to the draft release through tauri-action (latest.json is
                         built later by release-publish); on a manual run, built only (kept as artifacts with upload-artifact)
        desktop-check    `tauri build --no-bundle` (no signing keys needed; for CI)
-       android-release  the release-signed APK (aarch64); on a tag it goes to the draft release
+       android-release  the release-signed APK (aarch64) and, when R8 built it, R8's mapping.txt of the same build
+                        (<app>_<version>_android-arm64-mapping.txt.gz); on a tag they go to the draft release
        android-debug    a debug APK and the Kotlin unit tests (gradle-tests); for CI
   For Android, gen/android/app/build.gradle.kts reads the signing settings from <APP>_KEYSTORE, <APP>_KEYSTORE_PASSWORD
   and <APP>_KEY_ALIAS (APP is the app name in upper case); android-release sets them.
@@ -75,7 +76,7 @@ inputs:
     description: android-debug - Gradle tasks run in gen/android after the build (e.g. ":tauri-plugin-x:testDebugUnitTest")
     default: ''
   upload-artifact:
-    description: On a manual run (no tag) of desktop-release or android-release, keep the bundles / APK as artifacts for 14 days
+    description: On a manual run (no tag) of desktop-release or android-release, keep the bundles / APK (with mapping.txt) as artifacts for 14 days
     default: 'false'
   token:
     description: Token that can upload release assets
@@ -297,19 +298,38 @@ runs:
         "$APKSIGNER" verify --print-certs "$APK" > "$RUNNER_TEMP/apk-certs.txt"
         head -3 "$RUNNER_TEMP/apk-certs.txt"
         echo "apk=$APK" >> "$GITHUB_OUTPUT"
-    - name: Attach the APK to the release
+    # R8 rewrites the line numbers of the stack traces in crash reports; the release keeps this build's mapping.txt
+    # to restore them (docs/release.md). Fails the release when R8 built the APK and mapping.txt is missing
+    - id: mapping
+      name: Pack R8's mapping.txt
+      if: inputs.job == 'android-release'
+      shell: bash
+      env:
+        APP: ${{ inputs.app }}
+        VERSION: ${{ inputs.version }}
+        PROJECT: ${{ inputs.project-path }}
+        APK: ${{ steps.name.outputs.apk }}
+      run: |
+        OUT="${APP}_${VERSION}_android-arm64-mapping.txt.gz"
+        bash "${{ github.action_path }}/../../../scripts/release-android-mapping.sh" "$APK" \
+          "$PROJECT/src-tauri/gen/android/app/build/outputs/mapping/universalRelease/mapping.txt" "$OUT"
+        if [ -f "$OUT" ]; then echo "file=$OUT" >> "$GITHUB_OUTPUT"; fi
+    - name: Attach the APK (and mapping.txt) to the release
       if: inputs.job == 'android-release' && github.ref_type == 'tag'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
         APK: ${{ steps.name.outputs.apk }}
+        MAPPING: ${{ steps.mapping.outputs.file }}
         TAG: ${{ github.ref_name }}
-      run: gh release upload "$TAG" "$APK" --repo "${{ github.repository }}"
-    - name: Keep the APK as an artifact
+      run: gh release upload "$TAG" "$APK" ${MAPPING:+"$MAPPING"} --repo "${{ github.repository }}"
+    - name: Keep the APK (and mapping.txt) as an artifact
       if: inputs.job == 'android-release' && github.ref_type != 'tag' && inputs.upload-artifact == 'true'
       uses: actions/upload-artifact@v7
       with:
         name: ${{ inputs.app }}-android
-        path: ${{ steps.name.outputs.apk }}
+        path: |
+          ${{ steps.name.outputs.apk }}
+          ${{ steps.mapping.outputs.file }}
         if-no-files-found: error
         retention-days: 14

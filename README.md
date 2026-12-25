@@ -57,6 +57,7 @@
 | [scripts/release-version.mjs](scripts/release-version.mjs) | 版を持つファイル（アプリの `scripts/version-files.txt`）をそろえて上げる（`bump`）・タグと照合する（`check`） |
 | [scripts/release-create-draft.sh](scripts/release-create-draft.sh) | 下書きのリリースを作って、ID を出す |
 | [scripts/release-latest-json.sh](scripts/release-latest-json.sh) | リリースの `.sig` から Tauri の `latest.json` を作る |
+| [scripts/release-android-mapping.sh](scripts/release-android-mapping.sh) | Android の APK を R8 で作ったときに、同じビルドの `mapping.txt` を圧縮する（`tauri-build` が使う） |
 | [scripts/make-app-icons.mjs](scripts/make-app-icons.mjs) | 線画の `icon.svg` と `--hue` から、アプリアイコン一式とファビコンを作る（`inkscape` が要る） |
 | [scripts/check-docs.mjs](scripts/check-docs.mjs) | Markdown の相対リンクとアンカーを検査する |
 | [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字・言い回し・画面の言葉）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す |
