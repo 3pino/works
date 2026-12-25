@@ -139,8 +139,9 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 - 古い固定は、普段の push と PR では**警告**（成功。Actions の実行にも注記が出る）。他のリポジトリの公開で、変えていないリポジトリの CI が失敗しないようにする。次の**版を公開するとき**は失敗にする
   - 版を上げる commit（`scripts/version-files.txt`、無ければ `package.json`・`Cargo.toml` の版のタグが、まだ無い）
   - タグの付いた commit と、タグのワークフロー（`release-create` も、下書きを作る前に確認する）
-  - `v*` のタグの push（pre-push のフック）
+  - `v*` のタグの push（pre-push のフックと、CI）
   - `--strict` を付けたとき（works の `pins.yml` は、毎日これで全リポジトリを確認する）
+- 版をタグで公開するリポジトリ（works と共通パッケージ）の `ci.yml` は、`on.push` に `branches` と合わせて `tags: ['v*']` を書き、タグの push でも CI を動かす。フックを通らないタグ（フックが未設定、`--no-verify`、GitHub の画面や `gh release create` で作ったもの）も検査する。タグは止められないが、失敗として残るので、直して次の版を出す
 - 版を持たないリポジトリ（tauri-kit）の、自分自身への固定（README の例）は、タグを付けた後にしか上げられないので、いつも警告にする
 - 次は、いつも失敗にする: 存在しない版、公開前の版、同じリポジトリへの固定がリポジトリの中で食い違う、`package-lock.json` が `package.json` の固定と違う版を持つ（ビルドは lock の古い版を使う）、Android の版の違い
 - Android の版（Android Gradle plugin・Gradle・compileSdk・targetSdk・NDK・Java）は、works の [android.json](../android.json) の表にそろえる。`check-pins` が、`build.gradle.kts`・`gradle-wrapper.properties`・ワークフローの `java-version` などを表と照らし合わせる（`--fix` で書き換える）。minSdk はアプリごとに違うので、[apps.json](../apps.json) の `androidMinSdk` に書き、`check-app` が照らす。Java は、CI も文書も 21

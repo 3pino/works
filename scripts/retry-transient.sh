@@ -14,7 +14,8 @@
 #
 # Gradle says `could not resolve plugin artifact` both for a version that does not exist and when a repository did not
 # answer, so the artifact is looked up: it is retried unless every repository says it is not there (404).
-# MAVEN_REPOS  the repositories asked (default: Maven Central and the Gradle Plugin Portal)
+# MAVEN_REPOS  the repositories asked (default: Maven Central, the Gradle Plugin Portal and Google, which alone has
+#              the Android Gradle plugin)
 set -uo pipefail
 
 PATTERNS=(
@@ -23,7 +24,7 @@ PATTERNS=(
   'HTTP 429'
   'status code 50[0234]'
 )
-repos="${MAVEN_REPOS:-https://repo.maven.apache.org/maven2 https://plugins.gradle.org/m2}"
+repos="${MAVEN_REPOS:-https://repo.maven.apache.org/maven2 https://plugins.gradle.org/m2 https://dl.google.com/dl/android/maven2}"
 
 # True when a plugin artifact named in the log may only be out of reach for now
 plugin_unreachable() {
