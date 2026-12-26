@@ -15,7 +15,7 @@
 | [Fixplor](https://github.com/3pino/fixplor) | ファイルエクスプローラー |
 | [Kakiume](https://github.com/3pino/kakiume) | 日本語 IME（fcitx5, Windows） |
 | [Offsave](https://github.com/3pino/offsave) | 相互監視型スクリーンタイム |
-| [Widfull](https://github.com/3pino/widfull) | （ベータ版）ロック画面・通知・ランチャーのカスタム (Android) |
+| [Widfull](https://github.com/3pino/widfull) | ロック画面・通知・ランチャーのカスタム (Android) |
 
 ## サーバー
 

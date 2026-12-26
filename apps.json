@@ -89,7 +89,6 @@
       "repo": "3pino/widfull",
       "hue": 215,
       "icon": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"4\"/><rect x=\"6.5\" y=\"6.5\" width=\"4.5\" height=\"4.5\" rx=\"1\"/><rect x=\"13\" y=\"6.5\" width=\"4.5\" height=\"4.5\" rx=\"1\"/><rect x=\"6.5\" y=\"13\" width=\"11\" height=\"4.5\" rx=\"1\"/>",
-      "beta": true,
       "identifier": "dev.widfull.app",
       "platforms": [
         "android"
