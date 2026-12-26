@@ -32,7 +32,7 @@
 
 ## 共通の Tauri プラグイン（Rust・Kotlin）
 
-- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit` と、`apk-updater`・`haptics`・`shizuku`・`pinohub`
+- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit` と、`apk-updater`・`haptics`・`shizuku`・`pinohub`・診断ログ（`diag`）・開発者 CLI（`dev`）・更新のときの終了と復元（`update-restart`）
 
 ## アクション（GitHub Actions）
 
