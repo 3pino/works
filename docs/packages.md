@@ -1,6 +1,6 @@
 # 3pino の共通パッケージ早見表
 
-最終更新: v0.21.0
+最終更新: v0.28.0
 
 「どれに何を足すか」「どれが何に頼るか」を 1 か所で確認するための表です。
 各パッケージの詳しい説明は、それぞれの README を見てください。
@@ -11,8 +11,8 @@
 | --- | --- | --- |
 | [`@3pino/design-system`](https://github.com/3pino/design-system) | **見た目**（CSS） | トークン（色・余白・角丸）・リセット・`.btn` `.menu` `.modal` などのクラス |
 | [`@3pino/ui-kit-web`](https://github.com/3pino/ui-kit-web) | **小さな部品**（Svelte） | `Button` `Modal` `Menu` `Toggle` など。アイコンの登録簿。並べ替え・ジェスチャー・振動・スライド遷移 |
-| [`@3pino/app-kit-web`](https://github.com/3pino/app-kit-web) | **アプリの土台**（TS＋Svelte） | プラットフォーム判定・ストレージ・Tauri 呼び出し・トースト・確認・戻る操作・更新・設定画面 |
-| [`@3pino/viewer-kit-web`](https://github.com/3pino/viewer-kit-web) | **拡大表示**（Svelte） | 写真・PDF・ライブ映像の全画面（前後移動・スワイプ・ピンチ） |
+| [`@3pino/app-kit-web`](https://github.com/3pino/app-kit-web) | **アプリの土台**（TS＋Svelte） | プラットフォーム判定・ストレージ・Tauri 呼び出し・トースト・確認・戻る操作・更新・設定画面・Android の権限・診断ログ・Pinohub の状態 |
+| [`@3pino/viewer-kit-web`](https://github.com/3pino/viewer-kit-web) | **拡大表示**（Svelte） | 写真・PDF・テキスト・動画・ライブ映像の全画面（前後移動・スワイプ・ピンチ） |
 
 このリポジトリ（`works`）は、パッケージではなく、アプリの作り方・出し方のルールとツールの置き場です（[release.md](release.md)・[conventions.md](conventions.md)）。
 
@@ -67,7 +67,7 @@ graph LR
 1. **色・余白・クラスの見た目** → `design-system`（`ui-kit-web` の `<style>` には書かない。`src/noStyle.test.ts` が確認する）
 2. **アプリの言葉も画面の状態も持たない、小さな部品** → `ui-kit-web`（設定の行 `SettingRow` と、スライド遷移 `watchTabSlide`・`watchSubSlide`・`watchDirSlide` もここ）
 3. **画面に依らない処理、アプリ全体の状態（トースト・戻る操作など）** → `app-kit-web`
-4. **写真・PDF の全画面表示** → `viewer-kit-web`
+4. **写真・PDF・動画などの全画面表示** → `viewer-kit-web`
 5. **特定のアプリの言葉・仕組み** → どれにも入れず、アプリ側
 
 ## 取り込むときの共通のルール
@@ -88,7 +88,11 @@ graph LR
 | `tauri-plugin-apk-updater` | Android で、GitHub Releases の APK を取って、インストーラーを開く | Kakiume 以外（Kakiume は Android が無い） |
 | `tauri-plugin-haptics` | Android で、操作の合図の短い振動。アプリの設定・サイレント・集中モードで止める。Web 側は `@3pino/app-kit-web/core/haptics` の `createHaptics` | Disnans・Fixplor・Widfull |
 | `tauri-plugin-shizuku` | Android の権限や設定を確認・修正する | Android 対応の全アプリ |
-| `tauri-plugin-pinohub` | Pinohub との連携: 3pino Works Server のアドレスを尋ねる（Android は Pinohub に、PC は Pinohub の設定ファイル）。Android では、Pinohub が渡す通知を受ける（`PinohubHandler`） | Disnans・Fixplor・Offsave |
+| `tauri-plugin-pinohub` | Pinohub との連携: 3pino Works Server のアドレスと状態を尋ねる（Android は Pinohub に、PC は起動している Pinohub。停止中は設定ファイル）。Android では、Pinohub が渡す通知を受ける（`PinohubHandler`）。画面は `@3pino/app-kit-web/pinohub` | Disnans・Fixplor・Kakiume・Offsave |
+| `pinohub-link` | Tauri を使わない CLI 向けに、サーバーのアドレスと Pinohub の状態を読む（`tauri-plugin-pinohub` の中身） | 直接使うアプリはまだ無い |
+| `tauri-plugin-diag` | 診断ログの記録・プレビュー・保存・共有・削除・サーバー送信。Tauri に依存しない部分は `diag-log`。画面は `@3pino/app-kit-web/diag` | すべて |
+| `tauri-plugin-dev` | 開発者 CLI の要求（`screenshot`・`mobile`・`dom`・`eval`）を、デスクトップで受ける。通信は `dev-ipc`。画面は `@3pino/app-kit-web/dev` | Fixplor・Kakiume・Offsave・Pinohub |
+| `tauri-plugin-update-restart` | 更新のためにアプリを保存して終了（Android は中断）し、新しい版で元の状態に戻す。Pinohub からも依頼できる。画面は `@3pino/app-kit-web/core/updateRestart` | すべて |
 
 - crates.io には出さない。`Cargo.toml` に **git の依存（タグ指定）**で書く: `{ git = "https://github.com/3pino/tauri-kit", tag = "vX.Y.Z" }`
 - `tauri-kit` の `with_platform(名前, &情報)` は、`window.<名前>` に OS の事実を入れる（Web 側は `configurePlatform({ globalName })`）。名前を `platform::DEFAULT_GLOBAL_NAME`（`__APP_PLATFORM__`）にすれば、Web 側の指定は要らない

@@ -1,6 +1,6 @@
 # 3pino Works
 
-最終更新: v0.27.0
+最終更新: v0.28.0
 
 **3pino Works** の一覧。
 
@@ -32,7 +32,7 @@
 
 ## 共通の Tauri プラグイン（Rust・Kotlin）
 
-- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit` と、`apk-updater`・`haptics`・`shizuku`・`pinohub`・診断ログ（`diag`）・開発者 CLI（`dev`）・更新のときの終了と復元（`update-restart`）
+- [3pino/tauri-kit](https://github.com/3pino/tauri-kit): `lib.rs` の定型の `tauri-kit` と、`apk-updater`・`haptics`・`shizuku`・`pinohub`・診断ログ（`diag`）・開発者 CLI（`dev`）・更新のときの終了と復元（`update-restart`）。Tauri を使わない CLI 向けの `pinohub-link` もここに置く
 
 ## アクション（GitHub Actions）
 
