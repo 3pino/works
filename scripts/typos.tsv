@@ -58,6 +58,10 @@ word	ほか	他（「他の」「その他」）
 word	確かめ	確認（「確認する」「確認できる」）
 # 知らせる・知らせて・お知らせ. Where it could be read as an OS notification, say what happens (表示・伝える・返す)
 word	知らせ	通知（OS の通知と紛らわしい所は、「表示」「伝える」「返す」など、実際にすること）
+# 開き直す in every form (開き直して・開き直し・開き直る・開きなおす), not only as a noun. The kana after 直 is needed,
+# so 開き直接・開き直後 are not found
+word	re:開き直(?=[さしすせそらりるれろっ])	再起動（アプリ）・再表示（ウィンドウや画面）・再読み込み（ファイルやページ）・もう一度開く
+word	re:開きなお(?=[さしすせそらりるれろっ])	再起動（アプリ）・再表示（ウィンドウや画面）・再読み込み（ファイルやページ）・もう一度開く
 # A verb stem used as a noun where there is a usual noun. `noun:` finds it as a noun (直しを入れる), not the verb
 # forms (直して・直した・直し、); the lookbehinds leave compounds (書き直し・作り直し・見直し・出直し) out
 # of the 直し rule
@@ -71,7 +75,6 @@ word	noun:つなぎ直し	再接続
 word	noun:繋ぎ直し	再接続
 word	noun:(?<!お)選び直し	再選択
 word	noun:(?<!お)撮り直し	再撮影
-word	noun:開き直し	再起動・再表示・再読み込み（何を開くかで選ぶ）
 word	noun:入れ直し	再インストール・再入力・再設定（何を入れるかで選ぶ）
 word	re:(?<![見出世口仕建焼組持立書手正素率愚垂実宿きぎちびえげせぜねべ])(?<!(?<!少)し)(?<!(?<!の)み)(?<!(?<!かな|あま|やは|ばか|よ)り)(?<!(?<!同)じ)(?<!(?<!だ)け)(?<!(?<!た)め)(?<!(?<!ぞ)れ)(?<![言使買払洗拾扱誘習歌笑縫思問合会舞占沿伴担狙願通装向違伝追戦伺]い)(?<![立当捨育建充]て)直し方(?!針)	修正方法
 word	noun:(?<!お)選び	選択（「選びを外す」は「選択を解除する」）
