@@ -93,6 +93,7 @@ graph LR
 | `tauri-plugin-diag` | 診断ログの記録・プレビュー・保存・共有・削除・サーバー送信。Tauri に依存しない部分は `diag-log`。画面は `@3pino/app-kit-web/diag` | すべて |
 | `tauri-plugin-dev` | 開発者 CLI の要求（`screenshot`・`mobile`・`dom`・`eval`）を、デスクトップで受ける。通信は `dev-ipc`。画面は `@3pino/app-kit-web/dev` | Fixplor・Kakiume・Offsave・Pinohub |
 | `tauri-plugin-update-restart` | 更新のためにアプリを保存して終了（Android は中断）し、新しい版で元の状態に戻す。Pinohub からも依頼できる。画面は `@3pino/app-kit-web/core/updateRestart` | すべて |
+| `tauri-plugin-theme` | 全アプリ共通の[テーマ](themes.md)（CSS ファイル）。画面は `@3pino/app-kit-web/theme` | Disnans・Pinohub |
 
 - crates.io には出さない。`Cargo.toml` に **git の依存（タグ指定）**で書く: `{ git = "https://github.com/3pino/tauri-kit", tag = "vX.Y.Z" }`
 - `tauri-kit` の `with_platform(名前, &情報)` は、`window.<名前>` に OS の事実を入れる（Web 側は `configurePlatform({ globalName })`）。名前を `platform::DEFAULT_GLOBAL_NAME`（`__APP_PLATFORM__`）にすれば、Web 側の指定は要らない
