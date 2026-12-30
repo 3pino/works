@@ -238,8 +238,25 @@ export async function refreshCargoLocks(root, updated, run) {
   return changed;
 }
 
-/** Makes the app's icons again with its own `icons` script. */
-export async function runIcons(root, dir, run) {
+let iconQueue = Promise.resolve();
+
+/**
+ * Makes the app's icons again with its own `icons` script. One app at a time, and node_modules is removed after it:
+ * several at once can use up the inodes of a tmpfs.
+ */
+export function runIcons(root, dir, run) {
+  const done = iconQueue.then(async () => {
+    try {
+      await makeIcons(root, dir, run);
+    } finally {
+      rmSync(join(root, dir, 'node_modules'), { recursive: true, force: true });
+    }
+  });
+  iconQueue = done.catch(() => {});
+  return done;
+}
+
+async function makeIcons(root, dir, run) {
   const cwd = join(root, dir);
   const untracked = () => new Set(lsFiles(root, '--others', '--exclude-standard'));
   const before = untracked();
