@@ -41,7 +41,7 @@ const SKIPPED_FILE = /(^|\/)(package-lock\.json|Cargo\.lock|pnpm-lock\.yaml|yarn
 const SEMVER = /^v(\d+)\.(\d+)\.(\d+)$/;
 // Repositories whose release files are downloaded (by CI and so on): a tag alone is not usable yet.
 // Listed by hand: the shared packages only tag, and some still hold an old release (ui-kit-web).
-const RELEASE_REPOS = new Set(['3pino/pino-works-server']);
+export const RELEASE_REPOS = new Set(['3pino/pino-works-server']);
 
 /**
  * Each pattern captures the repository in `repo` (owner/name) and the pinned version in `version`.
@@ -293,10 +293,10 @@ export function staleLocks(packageJson, packageLock) {
 }
 
 /**
- * The commands that install the given `name@spec` in a package.json's directory. Dev dependencies get `-D`:
+ * The arguments of `npm` that install the given `name@spec` in a package.json's directory. Dev dependencies get `-D`:
  * npm fails ("Invalid comparator") on a plain install of a git spec that is also a peer dependency.
  */
-export function npmInstallCommands(packageJson, specs) {
+export function npmInstallArgs(packageJson, specs) {
   let pkg = {};
   try {
     pkg = JSON.parse(packageJson);
@@ -306,11 +306,22 @@ export function npmInstallCommands(packageJson, specs) {
   const nameOf = (s) => s.slice(0, s.indexOf('@', 1));
   const dev = specs.filter((s) => pkg.devDependencies?.[nameOf(s)] !== undefined);
   const other = specs.filter((s) => !dev.includes(s));
-  const quote = (list) => list.map((s) => `"${s}"`).join(' ');
   const commands = [];
-  if (other.length > 0) commands.push(`npm install ${quote(other)}`);
-  if (dev.length > 0) commands.push(`npm install -D ${quote(dev)}`);
+  if (other.length > 0) commands.push(['install', ...other]);
+  if (dev.length > 0) commands.push(['install', '-D', ...dev]);
   return commands;
+}
+
+/** `npmInstallArgs` as command lines to run by hand. */
+export function npmInstallCommands(packageJson, specs) {
+  return npmInstallArgs(packageJson, specs).map((args) => `npm ${args.map((a) => (a.includes('@') ? `"${a}"` : a)).join(' ')}`);
+}
+
+/** The files whose pins are checked: tracked, in the checkout, and neither a lock file nor a test. */
+export function checkedFiles(root) {
+  return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+    .split('\0')
+    .filter((rel) => rel && !SKIPPED_FILE.test(rel) && existsSync(join(root, rel)));
 }
 
 /** The text with the given stale pins rewritten (from the end, so offsets stay valid). */
@@ -361,9 +372,7 @@ function main() {
   const fix = process.argv.includes('--fix');
   const strict = process.argv.includes('--strict');
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-  const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
-    .split('\0')
-    .filter((rel) => rel && !SKIPPED_FILE.test(rel) && existsSync(join(root, rel)));
+  const files = checkedFiles(root);
 
   let originUrl = '';
   try {

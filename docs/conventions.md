@@ -84,6 +84,7 @@
 
 - アプリのアイコンとファビコン（`public/icon.svg`）は、`make-app-icons` の色のままにする（アプリごとに明るさを変えない）
 - それ以外のアイコン（Kakiume の IME の状態表示など）は、アプリのスクリプトで作り、`icons` の後ろにつなぐ
+- Android の通知アイコンは、線画をコピーせず、`make-app-icons` の `--notification <XML のパス>` で作る
 
 ## GitHub Actions
 
@@ -94,7 +95,7 @@
 
 ## ツールの呼び方
 
-- `works` のタグで固定する。`npx --yes -p github:3pino/works#<タグ> <コマンド>`（コマンド: `make-app-icons`・`check-app`・`check-docs`・`check-typos`・`check-pins`・`release-version`）
+- `works` のタグで固定する。`npx --yes -p github:3pino/works#<タグ> <コマンド>`（コマンド: `make-app-icons`・`check-app`・`check-docs`・`check-typos`・`check-pins`・`check-push`・`release-version`・`rollout`）
 - シェルスクリプト（`retry-transient.sh` など）は、`curl` で同じタグから取って `bash` で動かす。リリースの手順は、アクション（[release.md](release.md)）を呼ぶ
 
 ## SVG
@@ -152,6 +153,23 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 - `actions/*` 以外のアクション（`gradle/actions/setup-gradle`・`android-actions/setup-android`・`tauri-apps/tauri-action` など）も、`@vN`（メジャーの版）で固定しているものは、`check-pins` が最新のメジャーと比べる。`@stable`・コミットの SHA・`@vN.M` の固定は見ない。メジャーを上げるときは、変更点（破壊的な変更）を読んでからにする
 - ライブラリの `peerDependencies` は、使える最小の版を範囲（`>=`）で書く。最新にそろえるのは、`devDependencies` とアプリの依存
 - 置き換えているときは、`npm install "<名前>@<指定>"` で lock を更新し、型・試験・ビルドが通ることを確認してから push する
+
+## 変更の取り込み
+
+共通の部品や [apps.json](../apps.json) の変更を既定ブランチにマージした後、[rollout](../scripts/rollout.mjs) を実行する。
+
+```sh
+npx --yes -p github:3pino/works#v0.28.2 rollout --dry-run   # 変更内容の表示のみ
+npx --yes -p github:3pino/works#v0.28.2 rollout             # 取り込み
+```
+
+- 固定・ロックファイル・ロゴ・アイコン・git のフックを最新にし、リポジトリごとの PR を CI の成功後にマージする。
+- 共通の部品は、使う側に届く変更があるときに版を上げてタグを付ける。順序は依存の宣言から決まる。
+- タグとアプリへのマージは、アプリの公開の実行中は待機する。アプリの公開はしない。
+- 失敗したリポジトリは、表示された URL の内容を修正して、もう一度実行する。中断したときも同じ。
+- rollout の PR に手で commit を追加したときは、その PR を手でマージする。
+- `--only`・`--skip` で対象のリポジトリを選ぶ。`--version <リポジトリ>=X.Y.Z` で次の版を指定する（既定はパッチ版を 1 つ上げる）。
+- `gh` のログインと `git`・`npm`・`cargo`・`inkscape` が必要。ビルドはしない。
 
 ## アプリ
 

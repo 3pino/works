@@ -37,6 +37,17 @@ export function canonicalIcon(source) {
   return out.join('');
 }
 
+/** The icon.svg with its line art replaced by `icon` (the form of canonicalIcon), one element per line. */
+export function fixIcon(source, icon) {
+  const elements = icon.replace(/\/></g, '/>\n  <');
+  return source.replace(/(<svg[^>]*>)[\s\S]*(<\/svg>)/, (_, open, close) => `${open}\n  ${elements}\n${close}`);
+}
+
+/** The text of a package.json or app.css with the app's --hue set to `hue`. */
+export function fixHue(text, hue) {
+  return text.replace(/(make-app-icons[^"&]*?--hue\s+)\d+/, `$1${hue}`).replace(/(--hue:\s*)\d+/, `$1${hue}`);
+}
+
 /** Problems of the register itself (empty when it is fine). */
 export function validate(apps) {
   const errors = [];
@@ -79,7 +90,7 @@ function gitFiles(root) {
 }
 
 /** The directory of the app's frontend: the package.json whose `icons` script runs make-app-icons. */
-function appDir(root, files) {
+export function appDir(root, files) {
   for (const f of files.filter((f) => f === 'package.json' || f.endsWith('/package.json'))) {
     const pkg = JSON.parse(readFileSync(join(root, f), 'utf8'));
     if (pkg.scripts?.icons?.includes('make-app-icons')) return { dir: dirname(f), icons: pkg.scripts.icons };
@@ -179,6 +190,21 @@ export function checkApp(app, root = '.') {
     }
   }
   return errors;
+}
+
+/** ui-kit-web's brandIcons.ts with the line art of every app's `<id>-logo`, adding the missing ones. */
+export function fixBrandIcons(source, apps) {
+  let out = source;
+  for (const a of apps) {
+    const entry = new RegExp(`('${a.id}-logo':\\s*\\{\\s*body:\\s*')([^']*)(')`);
+    const m = out.match(entry);
+    if (!m) {
+      out = out.replace(/(BRAND_ICONS[^=]*=\s*\{\n)/, (head) => `${head}  /** ${a.id} のロゴ */\n  '${a.id}-logo': {\n    body: '${a.icon}',\n    attrs: {},\n  },\n`);
+    } else if (canonicalIcon(`<svg>${m[2]}</svg>`) !== a.icon) {
+      out = out.replace(entry, (_, head, _body, tail) => `${head}${a.icon}${tail}`);
+    }
+  }
+  return out;
 }
 
 /** Problems of ui-kit-web's brandIcons.ts: every app's `<id>-logo` has its line art. */

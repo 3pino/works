@@ -65,6 +65,7 @@
 | [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino のリポジトリと `actions/*` の固定が最新の版か、`package-lock.json` がその版を持っているか、Android の版が [android.json](android.json) と同じかを確認する（`--fix` で書き換える）。古いだけの固定は、版を公開するとき以外は警告（[conventions.md](docs/conventions.md) の「依存の版」） |
 | [scripts/check-push.mjs](scripts/check-push.mjs) | `ci.yml` の検査のうちコンパイルの要らないものと、Rust の clippy・試験（[check-rust](scripts/check-rust.mjs)）を、コミットに対して動かす（[hooks/pre-push](hooks/pre-push) が push のたびに使う。[仕様](docs/conventions.md#push-の前の検査)） |
 | [scripts/retry-transient.sh](scripts/retry-transient.sh) | 一時的な失敗（429・5xx など）を待ってやり直す |
+| [scripts/rollout.mjs](scripts/rollout.mjs) | 共通の部品と [apps.json](apps.json) の変更を、全リポジトリに PR で取り込む（[仕様](docs/conventions.md#変更の取り込み)） |
 
 
 ## ライセンス
