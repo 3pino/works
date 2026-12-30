@@ -26,11 +26,18 @@
 // break the CI of an unchanged one. That is: --strict, a tag build (GITHUB_REF), a declared version with no tag yet
 // (the version bump commit; scripts/version-files.txt, else package.json / Cargo.toml), or a HEAD that carries a
 // version tag. A repository without a declared version only warns about its pins to itself (they follow the tag).
+//
+// While the declared version is being published, a pin that is behind only 3pino tags made after the version bump is a
+// warning: the release began with the latest parts. The bump is the commit that brought the declared version onto the
+// branch (first parents; a shallow checkout is deepened). The time of a tag is its tagger date (of a lightweight tag the
+// commit date, which can only make the check stricter). It fails as before when a time cannot be told, without a
+// declared version, and on a commit that is already tagged outside its tag build (pins.yml).
 // These always fail: a version that does not exist or is not published yet, different versions of one repository
 // within the checkout, a lock that does not hold the pinned version, and an Android version that differs.
 // Exit code: 1 for the failures above (without --fix), 2 if the tags or the latest release could not be read, 0 otherwise.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LIST_PATH, parseFileList, readVersion, VERSION } from './release-version.mjs';
@@ -184,6 +191,61 @@ export function releaseReason({ strict, ref, declared, tags, head }) {
   if (declared && !tags.has(declared)) return `${declared} is not tagged yet`;
   const tagged = [...tags].find(([name, sha]) => sha === head && name.startsWith('v') && VERSION.test(name.slice(1)));
   return tagged ? `HEAD is tagged ${tagged[0]}` : null;
+}
+
+/** How far apart the clocks of the machines that commit and tag may be. */
+export const CLOCK_MARGIN_MS = 60_000;
+
+/**
+ * Whether all of the tags (their times in ms) were made after the version bump. A time that is missing, or later than
+ * now (a wrong clock), does not count.
+ */
+export function taggedAfter(times, bumped, now = Date.now()) {
+  return times.length > 0 && times.every((t) => t > bumped + CLOCK_MARGIN_MS && t <= now + CLOCK_MARGIN_MS);
+}
+
+/**
+ * When `declared` was bumped (ms): the committer date of the commit that brought it onto this branch, or of that
+ * commit's first parent if it is later (a rebase that kept the date). Null if it cannot be told.
+ */
+export function bumpTime(root, declared) {
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+  const git = (...args) => execFileSync('git', args, { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const read = (commit) => (path) => {
+    try {
+      return git('show', `${commit}:${path}`);
+    } catch {
+      return null;
+    }
+  };
+  try {
+    // a bump that is not committed has no time
+    if (declaredVersion(read('HEAD')) !== declared) return null;
+    const head = git('rev-parse', 'HEAD');
+    const list = read('HEAD')(LIST_PATH);
+    const files = [LIST_PATH, 'package.json', 'Cargo.toml', ...(list === null ? [] : parseFileList(list).slice(0, 1))];
+    for (const deepen of [0, 20, 200, 2000]) {
+      // actions/checkout fetches one commit
+      if (deepen > 0) git('fetch', '-q', '--no-tags', `--deepen=${deepen}`, 'origin', head);
+      let bump = null;
+      let older = false;
+      for (const commit of git('log', '--first-parent', '--format=%H', head, '--', ...files).split('\n')) {
+        older = declaredVersion(read(commit)) !== declared;
+        if (older) break;
+        bump = commit;
+      }
+      // every commit has it: the first commit of the repository, unless the history is cut off
+      if (!older && git('rev-parse', '--is-shallow-repository') === 'true') continue;
+      if (!bump) return null;
+      const [own, parent = own] = git('rev-list', '--first-parent', '--max-count=2', '--timestamp', bump)
+        .split('\n')
+        .map((line) => Number(line.split(' ')[0]));
+      return Math.max(own, parent) * 1000;
+    }
+  } catch {
+    // no history to read
+  }
+  return null;
 }
 
 /**
@@ -361,6 +423,29 @@ function remoteTags(repo) {
   return parseTagRefs(readRemote('git', ['ls-remote', '--tags', `https://github.com/${repo}.git`]));
 }
 
+/** tag -> when it was made (ms). Fetches only the tags and their commits. */
+function remoteTagTimes(repo, names) {
+  const dir = mkdtempSync(join(tmpdir(), 'check-pins-tags-'));
+  // a git hook's variables must not point these commands at the checkout
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_INDEX_FILE']) delete env[k];
+  const git = (...args) => execFileSync('git', [`--git-dir=${dir}`, ...args], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    git('init', '-q', '--bare');
+    const refs = names.map((n) => `refs/tags/${n}:refs/tags/${n}`);
+    git('fetch', '-q', '--depth=1', '--filter=tree:0', `https://github.com/${repo}.git`, ...refs);
+    const out = git('for-each-ref', '--format=%(refname:strip=2) %(creatordate:unix)', 'refs/tags');
+    return new Map(
+      out
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => [line.split(' ')[0], Number(line.split(' ')[1]) * 1000]),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function publishedVersion(repo) {
   // curl, not the API: no rate limit and no login
   return releaseVersion(
@@ -429,7 +514,31 @@ function main() {
   } catch {
     // no commit yet
   }
-  const reason = releaseReason({ strict, ref: process.env.GITHUB_REF, declared, tags: selfRepo ? tagsOf(selfRepo) : null, head });
+  const ownTags = selfRepo ? tagsOf(selfRepo) : null;
+  const reason = releaseReason({ strict, ref: process.env.GITHUB_REF, declared, tags: ownTags, head });
+  // the declared version is being published now (not a commit whose release is over)
+  const publishing = Boolean(declared && ownTags && (process.env.GITHUB_REF === `refs/tags/${declared}` || !ownTags.has(declared)));
+  let bumped;
+  /** Whether every version newer than the pin was tagged after this version was bumped. */
+  const newerThanBump = (pin) => {
+    if (!publishing || pin.kind !== 'full' || pin.repo === selfRepo) return false;
+    const newer = [...(tagsOf(pin.repo)?.keys() ?? [])].filter(
+      (name) => SEMVER.test(name) && name !== pin.version && latestVersion([pin.version, name], 'full') === name && latestVersion([name, pin.latest], 'full') === pin.latest,
+    );
+    if (newer.length === 0) return false;
+    if (bumped === undefined) bumped = bumpTime(root, declared);
+    if (bumped === null) return false;
+    try {
+      const times = remoteTagTimes(pin.repo, newer);
+      return taggedAfter(
+        newer.map((name) => times.get(name)),
+        bumped,
+      );
+    } catch (e) {
+      console.error(`Could not read the tag times of ${pin.repo}: ${String(e.message).split('\n')[0]}`);
+      return false;
+    }
+  };
 
   // A line in the log, and an annotation on the run so that a passing run still shows it
   const warn = (rel, line, message) => {
@@ -441,6 +550,7 @@ function main() {
   let behind = 0;
   let unpublished = 0;
   let warned = 0;
+  let later = 0;
   let wrong = 0;
   const allPins = [];
   // dir -> Set of name@spec to install there
@@ -474,6 +584,9 @@ function main() {
       if (!fix && (!reason || (p.repo === selfRepo && !declared))) {
         warn(rel, p.line, message);
         warned++;
+      } else if (!fix && newerThanBump(p)) {
+        warn(rel, p.line, `${message} (tagged after the version bump)`);
+        later++;
       } else {
         console.log(`${rel}:${p.line}: ${message}`);
         behind++;
@@ -518,7 +631,9 @@ function main() {
   else if (behind === 0 && lockBehind === 0) {
     if (warned > 0) {
       console.log(`${warned} pin(s) are behind the latest version. A warning for now; it fails when a version is published.`);
-    } else if (unpublished === 0 && wrong === 0) console.log('All pins are the latest.');
+    }
+    if (later > 0) console.log(`${later} pin(s) are behind tags made after the version bump. A warning only.`);
+    if (warned === 0 && later === 0 && unpublished === 0 && wrong === 0) console.log('All pins are the latest.');
   } else if (fix) {
     if (behind > 0) console.log(`Updated ${behind} pin(s).`);
     console.log('Refresh the lock files:');

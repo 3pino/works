@@ -17,11 +17,18 @@ function fixture(t) {
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const env = { ...process.env, GIT_CONFIG_GLOBAL: join(base, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
   for (const k of Object.keys(env)) if (/^(GITHUB_|GIT_DIR|GIT_WORK_TREE|GIT_INDEX_FILE)/.test(k)) delete env[k];
+  // history older than anything a test dates
+  env.GIT_COMMITTER_DATE = `${Math.floor(Date.now() / 1000) - 86_400} +0000`;
   writeFileSync(
     env.GIT_CONFIG_GLOBAL,
-    `[user]\n\tname = t\n\temail = t@example.com\n[url "${pathToFileURL(base).href}/hub/"]\n\tinsteadOf = https://github.com/\n`,
+    // the rewritten URL still reads github.com/3pino/<name>: check-pins tells the repository from it
+    `[user]\n\tname = t\n\temail = t@example.com\n[url "${pathToFileURL(base).href}/github.com/"]\n\tinsteadOf = https://github.com/\n`,
   );
-  const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  // git(cwd, [extraEnv,] ...args)
+  const git = (cwd, ...args) => {
+    const extra = typeof args[0] === 'object' ? args.shift() : {};
+    return execFileSync('git', args, { cwd, env: { ...env, ...extra }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  };
   const write = (dir, file, text) => {
     mkdirSync(dirname(join(dir, file)), { recursive: true });
     writeFileSync(join(dir, file), text);
@@ -35,7 +42,7 @@ function fixture(t) {
     git(dir, 'init', '-q', '-b', 'main');
   };
 
-  const kit = join(base, 'hub', '3pino', 'kit.git');
+  const kit = join(base, 'github.com', '3pino', 'kit.git');
   create(kit);
   commit(kit, 'one');
   git(kit, 'tag', 'v0.1.0');
@@ -43,7 +50,7 @@ function fixture(t) {
   git(kit, 'tag', '-a', 'v0.2.0', '-m', 'v0.2.0');
   git(kit, 'tag', 'v0.3.0-beta.1');
 
-  const app = join(base, 'hub', '3pino', 'app.git');
+  const app = join(base, 'github.com', '3pino', 'app.git');
   create(app);
   git(app, 'remote', 'add', 'origin', 'git@github.com:3pino/app.git');
   write(app, 'package.json', '{ "version": "1.0.0" }\n');
@@ -52,7 +59,7 @@ function fixture(t) {
   git(app, 'tag', '-a', 'v1.0.0', '-m', 'v1.0.0');
   commit(app, 'later');
 
-  const run = (args = [], extra = {}) => spawnSync('node', [SCRIPT, ...args], { cwd: app, env: { ...env, ...extra }, encoding: 'utf8' });
+  const run = (args = [], extra = {}, cwd = app) => spawnSync('node', [SCRIPT, ...args], { cwd, env: { ...env, ...extra }, encoding: 'utf8' });
   return { app, git, write, commit, run };
 }
 
@@ -81,6 +88,127 @@ test('a pin that is behind is a warning until a version is published', (t) => {
     assert.equal(bumped.status, 1);
     assert.match(bumped.stdout, /is not tagged yet/);
   }
+});
+
+/**
+ * `3pino/kit` v0.1.0, and `3pino/app` 1.0.0 pinning it, then bumped to 1.1.0 an hour ago. `tag(name, minutes)` tags kit
+ * that many minutes after the bump.
+ */
+function releasing(t) {
+  const f = fixture(t);
+  const { app, git, write, commit, run } = f;
+  const kit = join(dirname(app), 'kit.git');
+  const bumped = Math.floor(Date.now() / 1000) - 3600;
+  const at = (minutes) => ({ GIT_COMMITTER_DATE: `${bumped + minutes * 60} +0000` });
+  git(kit, 'tag', '-d', 'v0.2.0');
+  const tag = (name, minutes, { annotated = true } = {}) =>
+    annotated ? git(kit, at(minutes), 'tag', '-a', name, '-m', name) : git(kit, 'tag', name);
+  const bump = (version, minutes) => {
+    write(app, 'package.json', `{ "version": "${version}" }\n`);
+    git(app, 'add', '-A');
+    git(app, at(minutes), 'commit', '-q', '-m', version);
+  };
+  return { ...f, kit, at, tag, bump };
+}
+
+test('a tag made after the version bump only warns while that version is published', (t) => {
+  const { app, git, write, commit, run, at, tag, bump } = releasing(t);
+  bump('1.1.0', 0);
+  tag('v0.2.0', 5);
+  for (const [args, env] of [[[], {}], [['--strict'], {}], [['--strict'], { GITHUB_REF: 'refs/tags/v1.1.0' }]]) {
+    const r = run(args, env);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /3pino\/kit v0\.1\.0 -> v0\.2\.0 \(tagged after the version bump\)/);
+  }
+
+  // a later commit does not move the bump
+  write(app, 'fix.txt', 'x\n');
+  git(app, 'add', '-A');
+  git(app, at(10), 'commit', '-q', '-m', 'fix');
+  assert.equal(run(['--strict']).status, 0);
+
+  // tagged: the tag build still counts from the bump, anything else does not (pins.yml)
+  git(app, 'tag', '-a', 'v1.1.0', '-m', 'v1.1.0');
+  assert.equal(run(['--strict'], { GITHUB_REF: 'refs/tags/v1.1.0' }).status, 0);
+  assert.equal(run(['--strict']).status, 1);
+  assert.equal(run().status, 1);
+  commit(app, 'after the release');
+  assert.equal(run(['--strict']).status, 1);
+});
+
+test('a tag made before the version bump still fails', (t) => {
+  const { app, git, write, run, tag, bump } = releasing(t);
+  bump('1.1.0', 0);
+  // one before the bump is enough, whatever came after
+  tag('v0.2.0', -5);
+  tag('v0.3.0', 5);
+  const r = run(['--strict']);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /v0\.1\.0 -> v0\.3\.0/);
+  assert.doesNotMatch(r.stdout, /tagged after/);
+
+  write(app, 'Cargo.toml', pin('v0.2.0'));
+  git(app, 'commit', '-qam', 'take it in');
+  assert.equal(run(['--strict']).status, 0);
+});
+
+test('tag times that cannot be trusted fail', (t) => {
+  const { kit, git, write, app, run, tag, bump, at } = releasing(t);
+  bump('1.1.0', 0);
+  const fails = () => {
+    const r = run(['--strict']);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    git(kit, 'tag', '-d', 'v0.2.0');
+  };
+  // within the margin of the clocks
+  tag('v0.2.0', 0.5);
+  fails();
+  // later than now
+  tag('v0.2.0', 120);
+  fails();
+  // a lightweight tag has the time of its commit, which is older than the tag
+  git(kit, at(-30), 'commit', '-q', '--allow-empty', '-m', 'old');
+  tag('v0.2.0', 0, { annotated: false });
+  fails();
+
+  // a bump that is not committed has no time
+  tag('v0.2.0', 5);
+  write(app, 'package.json', '{ "version": "1.2.0" }\n');
+  assert.equal(run(['--strict']).status, 1);
+});
+
+test('the time of the bump is when it reached the branch', (t) => {
+  const { app, git, write, run, tag, bump, at } = releasing(t);
+  // committed on a branch before the tag, merged after it
+  git(app, 'checkout', '-q', '-b', 'bump');
+  bump('1.1.0', -20);
+  git(app, 'checkout', '-q', 'main');
+  git(app, at(10), 'merge', '-q', '--no-ff', '-m', 'merge', 'bump');
+  tag('v0.2.0', 5);
+  assert.equal(run(['--strict']).status, 1);
+
+  // a kept commit date (rebase --committer-date-is-author-date) does not put the bump before its parent
+  write(app, 'fix.txt', 'x\n');
+  git(app, 'add', '-A');
+  git(app, at(20), 'commit', '-q', '-m', 'newer base');
+  bump('1.2.0', -40);
+  assert.equal(run(['--strict']).status, 1);
+});
+
+test('a shallow checkout is deepened to find the bump', (t) => {
+  const { app, git, write, run, tag, bump, at } = releasing(t);
+  bump('1.1.0', 0);
+  write(app, 'fix.txt', 'x\n');
+  git(app, 'add', '-A');
+  git(app, at(10), 'commit', '-q', '-m', 'fix');
+  git(app, 'tag', '-a', 'v1.1.0', '-m', 'v1.1.0');
+  tag('v0.2.0', 5);
+  const clone = join(dirname(app), 'shallow');
+  git(dirname(app), 'clone', '-q', '--depth=1', '--branch', 'v1.1.0', 'https://github.com/3pino/app.git', clone);
+  assert.equal(git(clone, 'rev-parse', '--is-shallow-repository').trim(), 'true');
+  const r = run(['--strict'], { GITHUB_REF: 'refs/tags/v1.1.0' }, clone);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /tagged after the version bump/);
 });
 
 test('a version that does not exist and mixed versions always fail', (t) => {
