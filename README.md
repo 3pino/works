@@ -1,6 +1,6 @@
 # 3pino Works
 
-最終更新: v0.28.2
+最終更新: v0.29.3
 
 **3pino Works** の一覧。
 
@@ -13,6 +13,7 @@
 | [Pinohub](https://github.com/3pino/pinohub) | 統合ハブ |
 | [Disnans](https://github.com/3pino/disnans) | Discord の代わりの SNS |
 | [Fixplor](https://github.com/3pino/fixplor) | ファイルエクスプローラー |
+| [Hastrok](https://github.com/3pino/hastrok) | （ベータ版）手書きのクイックメモ |
 | [Kakiume](https://github.com/3pino/kakiume) | 日本語 IME（fcitx5, Windows） |
 | [Offsave](https://github.com/3pino/offsave) | 相互監視型スクリーンタイム |
 | [Widfull](https://github.com/3pino/widfull) | ロック画面のカスタム (Android) |

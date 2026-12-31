@@ -1,6 +1,6 @@
 # 共通のルール
 
-最終更新: v0.28.2
+最終更新: v0.29.3
 
 3pino Works の各アプリ共通のルール
 
@@ -49,7 +49,7 @@
 
 ## アプリの名前
 
-- 正式名称は、先頭のみ大文字: Pinohub・Disnans・Fixplor・Kakiume・Offsave・Widfull（Pinohub を先頭に、あとはアルファベット順。一覧の順は `apps.json` と同じ）。全体の名前は 3pino Works（p は小文字、Works は大文字）。`check-typos` が `3Pino Works` を見つける <!-- check-typos:ignore -->
+- 正式名称は、先頭のみ大文字: Pinohub・Disnans・Fixplor・Hastrok・Kakiume・Offsave・Widfull（Pinohub を先頭に、あとはアルファベット順。一覧の順は `apps.json` と同じ）。全体の名前は 3pino Works（p は小文字、Works は大文字）。`check-typos` が `3Pino Works` を見つける <!-- check-typos:ignore -->
 - 利用者に見えるところ（画面・通知・ウィンドウの題・Android のアプリ名・エラー）は、正式名称で書く
 - 正式名称にしないもの: リポジトリ名・パッケージ名・識別子・URL・CLI のコマンド（`disnans messages` など）・設定のキー。インストール先が変わるので、`productName` も変えない
 
