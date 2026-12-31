@@ -1,7 +1,7 @@
 // node --test scripts/check-pins.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyFixes, changedNpmSpecs, findPins, isUnpublished, latestVersion, npmInstallCommands, releaseVersion, selfTarget, stalePins, staleLocks, usesRelease } from './check-pins.mjs';
+import { applyFixes, changedNpmSpecs, findPins, isUnpublished, latestBeta, latestVersion, npmInstallCommands, pinDifference, releaseVersion, selfTarget, stalePins, staleLocks, usesRelease } from './check-pins.mjs';
 
 const brief = (pins) => pins.map((p) => `${p.line} ${p.repo} ${p.version} ${p.kind}`);
 
@@ -57,6 +57,29 @@ test('latestVersion: the highest semver, or the highest major', () => {
   assert.equal(latestVersion(['v4', 'v5', 'v7', 'v7.0.1', 'v6.2.0'], 'major'), 'v7');
   assert.equal(latestVersion([], 'full'), null);
   assert.equal(latestVersion(['main'], 'major'), null);
+});
+
+test('latestBeta: the last beta tag of a stable version', () => {
+  const tags = ['v1.2.0', 'v1.2.0-beta.9', 'v1.2.0-beta.10', 'v1.2.0-beta.2', 'v1.2.1-beta.11', 'v11.2.0-beta.12'];
+  assert.equal(latestBeta('v1.2.0', tags), 'v1.2.0-beta.10');
+  assert.equal(latestBeta('v1.3.0', tags), null);
+  // a beta does not come from a beta
+  assert.equal(latestBeta('v1.2.0-beta.10', tags), null);
+  assert.equal(latestBeta(null, tags), null);
+});
+
+test('pinDifference: the repositories pinned at other versions, without the pins to itself', () => {
+  const pins = (...lines) => findPins(lines.join('\n'));
+  const beta = pins('github:3pino/kit#v0.1.0', 'uses: actions/checkout@v7', 'github:3pino/app#v1.0.0', 'github:3pino/works#v0.2.0');
+  // where and how often a version is pinned does not matter, nor does the version of the repository itself
+  const same = pins('uses: actions/checkout@v7', 'github:3pino/works#v0.2.0', 'github:3pino/kit#v0.1.0', 'github:3pino/kit#v0.1.0');
+  assert.deepEqual(pinDifference(beta, same, '3pino/app'), []);
+  const other = pins('github:3pino/kit#v0.1.0', 'uses: actions/checkout@v8', 'github:3pino/new#v0.1.0', 'github:3pino/app#v1.1.0');
+  assert.deepEqual(pinDifference(beta, other, '3pino/app'), [
+    { repo: '3pino/new', there: '', here: 'v0.1.0' },
+    { repo: '3pino/works', there: 'v0.2.0', here: '' },
+    { repo: 'actions/checkout', there: 'v7', here: 'v8' },
+  ]);
 });
 
 test('stalePins and applyFixes: only the version is rewritten', () => {

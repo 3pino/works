@@ -1,6 +1,6 @@
 # 3pino Works
 
-最終更新: v0.29.3
+最終更新: v0.29.6
 
 **3pino Works** の一覧。
 
@@ -64,7 +64,7 @@
 | [scripts/check-docs.mjs](scripts/check-docs.mjs) | Markdown の相対リンクとアンカーを検査する |
 | [scripts/check-typos.mjs](scripts/check-typos.mjs) | 共通の [scripts/typos.tsv](scripts/typos.tsv)（誤字・言い回し・画面の言葉）と、アプリの `scripts/typos.tsv`（任意・追加分）の語を、git 管理のファイルから探す |
 | [scripts/check-app.mjs](scripts/check-app.mjs) | アプリのリポジトリを [apps.json](apps.json) と照らし合わせる（`check-app <id>`: `icon.svg`・`--hue`・識別子・更新の鍵・作る OS・Linux のウィンドウのアイコン）。ui-kit-web では `check-app --brand-icons src/brandIcons.ts` |
-| [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino のリポジトリと `actions/*` の固定が最新の版か、`package-lock.json` がその版を持っているか、Android の版が [android.json](android.json) と同じかを確認する（`--fix` で書き換える）。古いだけの固定は、版を公開するとき以外は警告（[conventions.md](docs/conventions.md) の「依存の版」） |
+| [scripts/check-pins.mjs](scripts/check-pins.mjs) | 3pino のリポジトリと `actions/*` の固定が最新の版か、`package-lock.json` がその版を持っているか、Android の版が [android.json](android.json) と同じかを確認する（`--fix` で書き換える）。古いだけの固定は、版を公開するとき以外と、固定がベータ版と同じ正式版では警告（[conventions.md](docs/conventions.md) の「依存の版」） |
 | [scripts/check-push.mjs](scripts/check-push.mjs) | `ci.yml` の検査のうちコンパイルの要らないものと、Rust の clippy・試験（[check-rust](scripts/check-rust.mjs)）を、コミットに対して動かす（[hooks/pre-push](hooks/pre-push) が push のたびに使う。[仕様](docs/conventions.md#push-の前の検査)） |
 | [scripts/retry-transient.sh](scripts/retry-transient.sh) | 一時的な失敗（429・5xx など）を待ってやり直す |
 | [scripts/rollout.mjs](scripts/rollout.mjs) | 共通の部品と [apps.json](apps.json) の変更を、全リポジトリに PR で取り込む（[仕様](docs/conventions.md#変更の取り込み)） |

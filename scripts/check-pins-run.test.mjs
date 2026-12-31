@@ -211,6 +211,106 @@ test('a shallow checkout is deepened to find the bump', (t) => {
   assert.match(r.stdout, /tagged after the version bump/);
 });
 
+/**
+ * `3pino/app` pinning kit v0.1.0 (behind v0.2.0, which is older than every bump), released as 1.1.0-beta.1 on the
+ * branch `release`. `publish(version, kit)` commits a version that pins that kit; with `tag`, it tags it too.
+ */
+function fromBeta(t) {
+  const f = fixture(t);
+  const { app, git, write, commit } = f;
+  git(app, 'checkout', '-q', '-b', 'release');
+  const publish = (version, kit = 'v0.1.0', { tag = false } = {}) => {
+    write(app, 'package.json', `{ "version": "${version}" }\n`);
+    write(app, 'Cargo.toml', pin(kit));
+    write(app, '.github/workflows/ci.yml', `      - run: npx -p github:3pino/kit#${kit} check\n`);
+    commit(app, version);
+    if (tag) git(app, 'tag', '-a', `v${version}`, '-m', version);
+  };
+  // read from the beta's tree too
+  write(app, 'assets/logo.bin', 'a\0b\n');
+  write(app, 'assets/empty', '');
+  publish('1.1.0-beta.1', 'v0.1.0', { tag: true });
+  return { ...f, publish };
+}
+
+test('a stable version with the pins of its beta only warns about pins that are behind', (t) => {
+  const { app, git, write, commit, run, publish } = fromBeta(t);
+  publish('1.1.0');
+  const passes = (args, env, cwd) => {
+    const r = run(args, env, cwd);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /Cargo\.toml:1: 3pino\/kit v0\.1\.0 -> v0\.2\.0 \(same pins as v1\.1\.0-beta\.1\)/);
+    assert.match(r.stdout, /2 pin\(s\) are behind, but the pins are those of v1\.1\.0-beta\.1\. A warning only\./);
+    return r;
+  };
+  // the CI of a branch: one commit, no tags
+  const shallow = (name) => {
+    const clone = join(dirname(app), name);
+    git(dirname(app), 'clone', '-q', '--depth=1', '--no-tags', '--branch', 'release', 'https://github.com/3pino/app.git', clone);
+    assert.equal(git(clone, 'tag', '-l').trim(), '');
+    return clone;
+  };
+
+  // before the tag: the push of the branch and of the tag (check-push), and the CI of the branch
+  assert.match(passes([], { GITHUB_ACTIONS: 'true' }).stdout, /::warning file=Cargo\.toml,line=1::.*same pins/);
+  passes(['--strict']);
+  passes([], {}, shallow('before'));
+
+  // tagged: the CI of the tag and release.yml, and the CI of the branch that runs after the tag push
+  git(app, 'tag', '-a', 'v1.1.0', '-m', 'v1.1.0');
+  passes([], { GITHUB_REF: 'refs/tags/v1.1.0' });
+  passes(['--strict'], { GITHUB_REF: 'refs/tags/v1.1.0' });
+  passes([]);
+  passes(['--strict'], {}, shallow('after'));
+
+  // the release is over
+  write(app, 'fix.txt', 'x\n');
+  commit(app, 'after the release');
+  const later = run(['--strict']);
+  assert.equal(later.status, 1, later.stdout + later.stderr);
+  assert.doesNotMatch(later.stdout, /same pins/);
+});
+
+test('a stable version whose pins are not those of its last beta fails', (t) => {
+  const { app, git, commit, run, publish } = fromBeta(t);
+  const kit = join(dirname(app), 'kit.git');
+  const fails = (difference) => {
+    const r = run(['--strict']);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout, /same pins/);
+    if (difference) assert.match(r.stdout, difference);
+    else assert.doesNotMatch(r.stdout, /are not those of/);
+  };
+  commit(kit, 'three');
+  git(kit, 'tag', 'v0.4.0');
+
+  publish('1.1.0', 'v0.2.0');
+  fails(/The pins are not those of v1\.1\.0-beta\.1: 3pino\/kit v0\.1\.0 there, v0\.2\.0 here\./);
+
+  // only the last beta counts
+  publish('1.1.0-beta.2', 'v0.2.0', { tag: true });
+  publish('1.1.0', 'v0.1.0');
+  fails(/The pins are not those of v1\.1\.0-beta\.2: 3pino\/kit v0\.2\.0 there, v0\.1\.0 here\./);
+
+  // a beta is not released from a beta, nor a version without one
+  publish('1.1.0-beta.3', 'v0.2.0');
+  fails();
+  publish('1.2.0', 'v0.2.0');
+  fails();
+});
+
+test('the other checks fail with the pins of the beta too', (t) => {
+  const { app, git, write, commit, run, publish } = fromBeta(t);
+  write(app, 'web/package.json', '{ "dependencies": { "kit": "github:3pino/kit#v0.1.0" } }\n');
+  write(app, 'web/package-lock.json', '{ "packages": { "node_modules/kit": { "version": "0.0.9" } } }\n');
+  publish('1.1.0-beta.2', 'v0.1.0', { tag: true });
+  publish('1.1.0');
+  const r = run(['--strict']);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /web\/package-lock\.json: kit is 0\.0\.9, but web\/package\.json pins v0\.1\.0/);
+  assert.match(r.stdout, /same pins as v1\.1\.0-beta\.2/);
+});
+
 test('a version that does not exist and mixed versions always fail', (t) => {
   const { app, write, commit, run } = fixture(t);
   write(app, 'Cargo.toml', pin('v0.9.0'));
