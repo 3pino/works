@@ -93,7 +93,7 @@ const short = (repo) => repo.slice(repo.indexOf('/') + 1);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const stamp = () => new Date().toISOString().replace(/\D/g, '').slice(0, 14);
 
-/** `works v0.1.0 → v0.2.0、kit v1.0.0 → v1.1.0` */
+/** `works v0.1.0 → v0.2.0, kit v1.0.0 → v1.1.0` */
 function pinList(pins) {
   const byRepo = new Map();
   for (const p of pins) {
@@ -101,7 +101,7 @@ function pinList(pins) {
     entry.from.add(p.from);
     byRepo.set(p.repo, entry);
   }
-  return [...byRepo].map(([repo, { from, to }]) => `${short(repo)} ${[...from].join('・')} → ${to}`).join('、');
+  return [...byRepo].map(([repo, { from, to }]) => `${short(repo)} ${[...from].join('/')} → ${to}`).join(', ');
 }
 
 export class Rollout {
@@ -332,7 +332,7 @@ export class Rollout {
         const status = () => this.git(r, 'diff', '--name-only');
         const before = await status();
         await execRetry('node', ['scripts/works-apps.mjs'], { cwd: r.dir });
-        if ((await status()) !== before) extra.push('アプリの表の再生成');
+        if ((await status()) !== before) extra.push('app table regenerated');
       }
     }
     let icons = app ? outdatedIcons(r.dir, { app, icons: data.icons }) : null;
@@ -346,17 +346,17 @@ export class Rollout {
     }
     if (icons) {
       if (full) await runIcons(r.dir, icons, execRetry);
-      extra.push('アイコンの再作成');
+      extra.push('icons remade');
     }
 
     await this.stage(r);
     const changed = (await this.git(r, 'diff', '--cached', '--name-only', base)).split('\n').filter(Boolean);
     const items = [];
-    if (version) items.push(`版 ${version.from} → ${version.to}`);
-    if (pins.length > 0) items.push(`固定 ${pinList(pins)}`);
-    if (android.length > 0) items.push(`Android の版 ${android.map((a) => `${a.key} ${a.from} → ${a.to}`).join('、')}`);
-    if (logos.length > 0) items.push(`ロゴ ${logos.join('、')}`);
-    if (hooks.length > 0) items.push('git のフック');
+    if (version) items.push(`version ${version.from} → ${version.to}`);
+    if (pins.length > 0) items.push(`pins ${pinList(pins)}`);
+    if (android.length > 0) items.push(`Android versions ${android.map((a) => `${a.key} ${a.from} → ${a.to}`).join(', ')}`);
+    if (logos.length > 0) items.push(`logos ${logos.join(', ')}`);
+    if (hooks.length > 0) items.push('git hooks');
     items.push(...extra);
     const tree = (await this.git(r, 'write-tree')).trim();
     return { tree, changed, items, tag, version, pins, logos };
@@ -397,18 +397,18 @@ export class Rollout {
       const head = await commit([base]);
       await this.git(r, 'push', '--quiet', 'origin', `${head}:refs/heads/${branch}`);
       pr = await this.host.createPR(r.repo, { head: branch, base: r.branch, title, body });
-      this.log(r, `PR を作成 ${pr.url}`);
+      this.log(r, `opened PR ${pr.url}`);
       return { pr, head };
     }
-    if (await this.hasOtherCommits(r, pr)) throw new Stop('rollout 以外の commit あり。確認して手でマージ後、再実行してください', pr.url);
+    if (await this.hasOtherCommits(r, pr)) throw new Stop('commits not made by rollout; check and merge by hand, then run rollout again', pr.url);
     let head = (await this.git(r, 'rev-parse', `origin/${pr.headRefName}`)).trim();
     const current = await this.isAncestor(r, base, head);
     if (!current || (await this.git(r, 'rev-parse', `${head}^{tree}`)).trim() !== change.tree) {
       head = await commit(current ? [head] : [head, base]);
       await this.git(r, 'push', '--quiet', 'origin', `${head}:refs/heads/${pr.headRefName}`);
       await this.host.editPR(r.repo, pr.number, { title, body });
-      this.log(r, `PR を更新 ${pr.url}`);
-    } else this.log(r, `PR の継続 ${pr.url}`);
+      this.log(r, `updated PR ${pr.url}`);
+    } else this.log(r, `going on with PR ${pr.url}`);
     return { pr, head };
   }
 
@@ -421,7 +421,7 @@ export class Rollout {
       const now = Date.now();
       if (what === said && now - at < REMIND_MS) return;
       const minutes = Math.floor((now - start) / 60_000);
-      this.log(r, minutes > 0 ? `${what}、${minutes} 分経過` : what);
+      this.log(r, minutes > 0 ? `${what} (${minutes} min so far)` : what);
       said = what;
       at = now;
     };
@@ -443,9 +443,9 @@ export class Rollout {
         if (runs.length === 0 && pr && (await this.moved(r, sha))) {
           if ((await this.host.viewPR(r.repo, pr.number)).mergeable === 'CONFLICTING') return 'moved';
         }
-        say(runs.length === 0 ? `CI の開始待ち ${pr?.url ?? `https://github.com/${r.repo}/actions`}` : `CI 待ち ${runs[0].html_url}`);
+        say(runs.length === 0 ? `waiting for CI to start ${pr?.url ?? `https://github.com/${r.repo}/actions`}` : `waiting for CI ${runs[0].html_url}`);
       } catch (e) {
-        say(`GitHub の読み込みに失敗。再試行: ${e.message.split('\n')[0]}`);
+        say(`cannot read GitHub, trying again: ${e.message.split('\n')[0]}`);
       }
     }
   }
@@ -458,12 +458,12 @@ export class Rollout {
       try {
         busy = (await Promise.all(repos.map(async (other) => (await this.host.recentRuns(other.repo)).filter(isReleaseRun)))).flat();
       } catch (e) {
-        say(`GitHub の読み込みに失敗。再試行: ${e.message.split('\n')[0]}`);
+        say(`cannot read GitHub, trying again: ${e.message.split('\n')[0]}`);
         await sleep(this.pollMs);
         continue;
       }
       if (busy.length === 0) return;
-      say(`公開中のため、${before}の前で待機: ${busy.map((run) => run.html_url).join(' ')}`);
+      say(`a release is running; waiting before ${before}: ${busy.map((run) => run.html_url).join(' ')}`);
       await sleep(this.pollMs);
     }
   }
@@ -475,17 +475,17 @@ export class Rollout {
     if (ci === 'moved') return 'moved';
     if (ci !== 'success') {
       if (await this.moved(r, head)) return 'moved';
-      throw new Stop('CI が失敗', ci.url);
+      throw new Stop('CI failed', ci.url);
     }
-    if (r.release) await this.waitNoRelease(r, [r], 'マージ');
+    if (r.release) await this.waitNoRelease(r, [r], 'the merge');
     for (;;) {
       if (await this.moved(r, head)) {
-        this.log(r, `${r.branch} の更新を取り込み、CI を再実行`);
+        this.log(r, `${r.branch} has new commits; taking them in and running CI again`);
         return 'moved';
       }
       const view = await this.host.viewPR(r.repo, pr.number);
       if (view.state === 'MERGED') break;
-      if (view.state !== 'OPEN') throw new Stop('PR が閉じられています', pr.url);
+      if (view.state !== 'OPEN') throw new Stop('the PR is closed', pr.url);
       if (view.mergeable === 'CONFLICTING') return 'moved';
       if (view.mergeable === 'UNKNOWN') {
         await sleep(this.pollMs);
@@ -495,11 +495,11 @@ export class Rollout {
         await this.host.mergePR(r.repo, pr.number, head);
       } catch (e) {
         if (await this.moved(r, head)) return 'moved';
-        throw new Stop(`マージできません: ${e.message.split('\n').slice(1).join(' ').trim()}`, pr.url);
+        throw new Stop(`cannot merge: ${e.message.split('\n').slice(1).join(' ').trim()}`, pr.url);
       }
       break;
     }
-    this.log(r, `マージ ${pr.url}`);
+    this.log(r, `merged ${pr.url}`);
     return pr;
   }
 
@@ -525,9 +525,9 @@ export class Rollout {
     const ci = await this.waitCI(r, head);
     if (ci !== 'success') {
       if (await this.moved(r, head)) return 'again';
-      throw new Stop(`CI が失敗。タグ ${tag} は未作成`, ci.url);
+      throw new Stop(`CI failed; tag ${tag} not made`, ci.url);
     }
-    await this.waitNoRelease(r, [...this.repos.values()].filter((other) => other.release), `タグ ${tag} `);
+    await this.waitNoRelease(r, [...this.repos.values()].filter((other) => other.release), `tag ${tag}`);
     await this.fetch(r);
     if ((await this.head(r)) !== head) return 'again';
     // as the pre-push hook of a tag does: nothing may be behind
@@ -535,7 +535,7 @@ export class Rollout {
     try {
       await exec('node', [checkPins, '--strict'], { cwd: r.dir });
     } catch (e) {
-      if (unchanged) throw new Stop(`check-pins --strict が失敗。タグ ${tag} は未作成\n${e.stdout}`);
+      if (unchanged) throw new Stop(`check-pins --strict failed; tag ${tag} not made\n${e.stdout}`);
       return 'again';
     }
     const range = latestTag ? `${latestTag}..${head}` : head;
@@ -549,7 +549,7 @@ export class Rollout {
       if ((await this.latest(r.repo)) !== latestTag) return 'again';
       throw e;
     }
-    this.log(r, `タグ ${tag}`);
+    this.log(r, `tagged ${tag}`);
     return tag;
   }
 
@@ -611,17 +611,17 @@ export class Rollout {
     for (const repo of names) {
       const r = this.repos.get(repo);
       if (this.excluded(r)) {
-        lines.push(`${r.name}: 対象外`);
+        lines.push(`${r.name}: excluded`);
         continue;
       }
       await this.fetch(r);
       try {
         const change = await this.change(r, await this.head(r), { full: false, predicted });
-        const parts = [...change.items, ...(change.tag ? [`タグ ${change.tag}`] : [])];
-        lines.push(`${r.name}: ${parts.join('、') || '変更なし'}`);
+        const parts = [...change.items, ...(change.tag ? [`tag ${change.tag}`] : [])];
+        lines.push(`${r.name}: ${parts.join('; ') || 'no change'}`);
         if (change.tag) predicted[repo] = change.tag;
       } catch (e) {
-        lines.push(`${r.name}: 調べられません。${e.message.split('\n')[0]}`);
+        lines.push(`${r.name}: cannot check: ${e.message.split('\n')[0]}`);
       }
     }
     this.listed = null;
@@ -632,7 +632,7 @@ export class Rollout {
   async run({ dryRun = false } = {}) {
     await this.discover();
     const names = order(this.repos);
-    this.print('変える内容');
+    this.print('changes');
     for (const line of await this.plan(names)) this.print(`  ${line}`);
     if (dryRun) return true;
     this.print('');
@@ -640,17 +640,17 @@ export class Rollout {
     const results = new Map();
     for (const repo of names) results.set(repo, this.one(this.repos.get(repo), results));
     const all = await Promise.all(results.values());
-    this.print('\n結果');
+    this.print('\nresults');
     for (const { r, ok, excluded, blocked, error, pr, tag } of all) {
       let text;
-      if (excluded) text = '対象外';
-      else if (blocked) text = `未実行。${blocked.join('・')} の完了待ち`;
-      else if (error) text = `失敗。${error.message}${error.url ? ` ${error.url}` : ''}`;
-      else text = [tag && `タグ ${tag}`, pr && `マージ ${pr}`].filter(Boolean).join('、') || '変更なし';
+      if (excluded) text = 'excluded';
+      else if (blocked) text = `not run: waiting for ${blocked.join(', ')}`;
+      else if (error) text = `failed: ${error.message}${error.url ? ` ${error.url}` : ''}`;
+      else text = [tag && `tagged ${tag}`, pr && `merged ${pr}`].filter(Boolean).join(', ') || 'no change';
       this.print(`  ${ok ? '✓' : '✗'} ${r.name}: ${text}`);
     }
     const complete = all.every((result) => result.ok);
-    if (!complete) this.print('再実行で続きから処理します。');
+    if (!complete) this.print('run rollout again to go on.');
     return complete;
   }
 }
@@ -720,7 +720,7 @@ async function main() {
   };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.on(signal, () => {
-      console.log('\n中断しました。再実行で続きから処理します。');
+      console.log('\ninterrupted; run rollout again to go on.');
       clean();
       process.exit(130);
     });

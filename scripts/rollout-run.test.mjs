@@ -154,9 +154,9 @@ test('a new logo goes through works and the shared part to the apps, and a secon
   w.newLogo();
 
   const listed = await w.run({ dryRun: true });
-  assert.match(listed.output, /works: .*タグ v0\.1\.1/);
-  assert.match(listed.output, /kit: .*ロゴ src\/brandIcons\.ts.*タグ v0\.1\.1/);
-  assert.match(listed.output, /demo: .*kit v0\.1\.0 → v0\.1\.1.*ロゴ icon\.svg/);
+  assert.match(listed.output, /works: .*tag v0\.1\.1/);
+  assert.match(listed.output, /kit: .*logos src\/brandIcons\.ts.*tag v0\.1\.1/);
+  assert.match(listed.output, /demo: .*kit v0\.1\.0 → v0\.1\.1.*logos icon\.svg/);
   assert.equal(w.prs.length, 0);
   assert.deepEqual(w.tags('works'), ['v0.1.0']);
 
@@ -180,7 +180,7 @@ test('a new logo goes through works and the shared part to the apps, and a secon
   const again = await w.run();
   assert.ok(again.complete, again.output);
   assert.equal(w.prs.length, count, again.output);
-  assert.match(again.output, /✓ demo: 変更なし/);
+  assert.match(again.output, /✓ demo: no change/);
 });
 
 test('a failure stops what needs it and nothing else, and the next run goes on with the same pull request', async () => {
@@ -190,9 +190,9 @@ test('a failure stops what needs it and nothing else, and the next run goes on w
 
   const first = await w.run();
   assert.equal(first.complete, false);
-  assert.match(first.output, /✗ kit: 失敗。CI が失敗 https:\/\/ci\/kit\/job/);
-  assert.match(first.output, /✗ demo: 未実行。kit の完了待ち/);
-  assert.match(first.output, /✓ solo: マージ/);
+  assert.match(first.output, /✗ kit: failed: CI failed https:\/\/ci\/kit\/job/);
+  assert.match(first.output, /✗ demo: not run: waiting for kit/);
+  assert.match(first.output, /✓ solo: merged/);
   assert.deepEqual(w.tags('kit'), ['v0.1.0']);
   const open = w.prs.filter((p) => p.state === 'OPEN');
   assert.deepEqual(open.map((p) => p.repo), ['3pino/kit']);
@@ -219,8 +219,8 @@ test('takes in the default branch when it moves, and waits for a release before 
 
   const { complete, output } = await w.run();
   assert.ok(complete, output);
-  assert.match(output, /demo: main の更新を取り込み/);
-  assert.match(output, /公開中のため、タグ v0\.1\.1 の前で待機: https:\/\/ci\/release/);
+  assert.match(output, /demo: main has new commits/);
+  assert.match(output, /a release is running; waiting before tag v0\.1\.1: https:\/\/ci\/release/);
   assert.equal(w.read('demo', 'other.txt'), 'from somebody else');
   assert.match(w.read('demo', 'icon.svg'), /M3 5v14/);
   assert.equal(w.prs.filter((p) => p.repo === '3pino/demo').length, 1);
@@ -237,6 +237,6 @@ test('does not merge a pull request that holds somebody else\'s commit', async (
 
   const { complete, output } = await w.run();
   assert.equal(complete, false);
-  assert.match(output, /✗ solo: 失敗。rollout 以外の commit あり/);
+  assert.match(output, /✗ solo: failed: commits not made by rollout/);
   assert.equal(pr.state, 'OPEN');
 });

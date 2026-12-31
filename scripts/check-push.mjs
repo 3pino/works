@@ -126,10 +126,10 @@ export function runSteps(workflow) {
         step['working-directory'] ?? def.defaults?.run?.['working-directory'] ?? workflow.defaults?.run?.['working-directory'] ?? '.';
       const shell = step.shell ?? def.defaults?.run?.shell ?? workflow.defaults?.run?.shell;
       let skip = null;
-      if (def.if !== undefined || step.if !== undefined) skip = '条件つき';
-      else if (step.env !== undefined) skip = '環境変数が必要';
+      if (def.if !== undefined || step.if !== undefined) skip = 'conditional';
+      else if (step.env !== undefined) skip = 'needs environment variables';
       else if (shell !== undefined && !/^(bash|sh)$/.test(shell)) skip = `shell: ${shell}`;
-      else if (dir.includes('${{')) skip = 'working-directory が式';
+      else if (dir.includes('${{')) skip = 'working-directory is an expression';
       out.push({ job, script: step.run.trim(), dir: posix.normalize(dir).replace(/\/$/, ''), skip });
     }
   }
@@ -217,7 +217,7 @@ export function plan(ciText, pkg) {
     if (seen.has(key)) continue;
     const kinds = step.skip ? [] : lines.map((l) => commandKind(l, dir, pkg));
     if (step.skip || kinds.includes(null)) {
-      if (!seenSkipped.has(key)) skipped.push({ script, dir, reason: step.skip ?? '対象外のコマンド' });
+      if (!seenSkipped.has(key)) skipped.push({ script, dir, reason: step.skip ?? 'not a known check' });
       seenSkipped.add(key);
       continue;
     }
@@ -493,7 +493,7 @@ function cacheRoot(env) {
   return join(env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'check-push');
 }
 
-const label = (c) => `${commandLines(c.script).join(' && ')}${c.dir === '.' ? '' : `（${c.dir}）`}`;
+const label = (c) => `${commandLines(c.script).join(' && ')}${c.dir === '.' ? '' : ` (${c.dir})`}`;
 
 async function main(args) {
   // RUSTUP_AUTO_INSTALL: no check may put a toolchain on the disk
@@ -514,7 +514,7 @@ async function main(args) {
   };
   const commonDir = git('rev-parse', '--git-common-dir');
   if (commonDir === null) {
-    console.error('git のリポジトリがありません');
+    console.error('not a git repository');
     return 2;
   }
   const source = { commonDir: realpathSync(commonDir), origin: git('config', '--get', 'remote.origin.url') };
@@ -543,18 +543,18 @@ async function main(args) {
       const commit = git('rev-parse', `${tag.localSha}^{commit}`);
       const result = await checkTag({ source, commit, cache, env });
       if (result.ok) continue;
-      console.error(`push 前の検査: 失敗（タグ ${tag.name} の check-pins）\n${tail(result.output)}`);
+      console.error(`pre-push check: failed (check-pins of tag ${tag.name})\n${tail(result.output)}`);
       return 1;
     }
     if (targets.size === 0) return 0;
   } else {
     const commit = git('rev-parse', '--verify', '-q', `${rest[0] ?? 'HEAD'}^{commit}`);
     if (!commit) {
-      console.error(`コミットがありません: ${rest[0] ?? 'HEAD'}`);
+      console.error(`no such commit: ${rest[0] ?? 'HEAD'}`);
       return 2;
     }
     add(commit, null);
-    if (!rest[0] && git('status', '--porcelain')) console.error('未コミットの変更は検査の対象外');
+    if (!rest[0] && git('status', '--porcelain')) console.error('uncommitted changes are not checked');
   }
 
   if (list) {
@@ -563,20 +563,20 @@ async function main(args) {
     try {
       checkOut(source, slot.dir, commit, env);
       if (!existsSync(join(slot.dir, CI_FILE))) {
-        console.log(`${CI_FILE} がありません`);
+        console.log(`no ${CI_FILE}`);
         return 0;
       }
       const files = execFileSync('git', ['ls-files', '-z'], { cwd: slot.dir, env, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0');
       const { run, skipped } = plan(readFileSync(join(slot.dir, CI_FILE), 'utf8'), packageReader(slot.dir, files));
-      console.log('実行する検査');
+      console.log('checks to run');
       for (const c of run) console.log(`  ${label(c)}`);
-      console.log('対象外');
+      console.log('not run');
       for (const c of skipped.filter((s) => !commandLines(s.script).every((l) => cargoCommand(l, s.dir)))) {
         const [first, ...more] = commandLines(c.script);
         console.log(`  ${label({ script: first ?? '', dir: c.dir })}${more.length ? ' …' : ''}: ${c.reason}`);
       }
       const rust = listRust(readFileSync(join(slot.dir, CI_FILE), 'utf8'));
-      if (rust.length > 0) console.log(`Rust の検査（tmpfs と隔離した環境で実行）\n${rust.map((l) => `  ${l}`).join('\n')}`);
+      if (rust.length > 0) console.log(`Rust checks (in a sandbox, on a tmpfs)\n${rust.map((l) => `  ${l}`).join('\n')}`);
       return 0;
     } finally {
       slot.release();
@@ -592,10 +592,10 @@ async function main(args) {
   for (const [tree, { commit, changed }] of targets) {
     const result = await checkCommit({ source, commit, tree, changed, cache, env });
     if (result.failures.length > 0) {
-      console.error(`push 前の検査: 失敗（${result.failures.length} 件）`);
+      console.error(`pre-push check: failed (checks: ${result.failures.length})`);
       for (const f of result.failures) console.error(`\n✗ ${label(f)}\n${tail(f.output)}`);
       const at = git('rev-parse', 'HEAD') === commit ? '' : ` ${commit.slice(0, 12)}`;
-      console.error(`\nもう一度実行: npx --yes -p github:3pino/works#v${version} check-push${at}`);
+      console.error(`\nto run again: npx --yes -p github:3pino/works#v${version} check-push${at}`);
       return 1;
     }
     ran += result.ran;
@@ -604,10 +604,10 @@ async function main(args) {
 
     const checked = await checkRust({ source, name: basename(cache), commit, changed, env });
     if (checked.failures.length > 0) {
-      console.error(`push 前の検査: 失敗（Rust ${checked.failures.length} 件）`);
+      console.error(`pre-push check: failed (Rust checks: ${checked.failures.length})`);
       for (const f of checked.failures) console.error(`\n✗ ${f.label}\n${tail(f.output, 60)}`);
       const at = git('rev-parse', 'HEAD') === commit ? '' : ` ${commit.slice(0, 12)}`;
-      console.error(`\nもう一度実行: npx --yes -p github:3pino/works#v${version} check-push${at}`);
+      console.error(`\nto run again: npx --yes -p github:3pino/works#v${version} check-push${at}`);
       return 1;
     }
     rust.ran += checked.ran;
@@ -616,16 +616,16 @@ async function main(args) {
   }
   const seconds = Math.round((Date.now() - started) / 1000);
   const notes = [
-    rust.ran > 0 ? `うち Rust ${rust.ran} 件（${rust.toolchain}）` : '',
-    skipped > 0 ? `対象外 ${skipped} 件` : '',
-    omitted ? '型の検査と試験は省略' : '',
+    rust.ran > 0 ? `Rust: ${rust.ran} with ${rust.toolchain}` : '',
+    skipped > 0 ? `not run: ${skipped}` : '',
+    omitted ? 'type checks and tests left out' : '',
   ].filter(Boolean);
-  const summary = `${ran + rust.ran} 件、${seconds} 秒${notes.length ? `。${notes.join('、')}` : ''}`;
-  if (rust.skipped.size === 0) console.log(`push 前の検査: 成功（${summary}）`);
+  const summary = `checks: ${ran + rust.ran}, ${seconds} s${notes.length ? `; ${notes.join(', ')}` : ''}`;
+  if (rust.skipped.size === 0) console.log(`pre-push check: passed (${summary})`);
   else {
     // not a success: part of Rust was not checked
-    for (const reason of rust.skipped) console.log(`Rust の検査を飛ばしました: ${reason}`);
-    console.log(`push 前の検査: Rust は未検査あり。実行した分は通過（${summary}）`);
+    for (const reason of rust.skipped) console.log(`skipped a Rust check: ${reason}`);
+    console.log(`pre-push check: some Rust not checked, the rest passed (${summary})`);
   }
   return 0;
 }
@@ -637,7 +637,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
       process.exitCode = code;
     },
     (e) => {
-      console.error(`push 前の検査を実行できません: ${e.stderr?.toString().trim() || e.message}`);
+      console.error(`cannot run the pre-push check: ${e.stderr?.toString().trim() || e.message}`);
       process.exitCode = 2;
     },
   );
