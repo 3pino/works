@@ -47,6 +47,7 @@
 ## 文書
 
 - [docs/packages.md](docs/packages.md): 共通パッケージの早見表と、どこに置くか
+- [docs/themes.md](docs/themes.md): テーマの作り方
 - [docs/release.md](docs/release.md): GitHub Releases で出す手順とルール
 - [docs/conventions.md](docs/conventions.md): 文書の置き場所・確認した版の書き方など、全リポジトリ共通のルール
 
