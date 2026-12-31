@@ -2,7 +2,7 @@
 
 最終更新: v0.29.3
 
-CSS ファイル 1 つで、アプリの色、フォント、文字の大きさ、余白、角の丸みなどを変えます。JS は使いません。対応するのは、Disnans・Fixplor・Hastrok・Kakiume・Offsave・Pinohub・Widfull です。Kakiume は設定ツールの画面のみです。Widfull はロック画面を除きます。
+CSS ファイル 1 つで、アプリの色、フォント、文字の大きさ、余白、角の丸みなどを変えます。JS は使いません。対応するのは、Disnans・Fixplor・Hastrok・Kakiume・Offsave・Pinohub・Widfull です。Kakiume は、設定ツールの画面と入力中の候補窓です（候補窓には一部の値を使います。[Kakiume の説明](https://github.com/3pino/kakiume/blob/master/docs/tool.md#候補窓のテーマ)）。Widfull はロック画面を除きます。
 
 ## 使い方
 
