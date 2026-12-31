@@ -570,7 +570,7 @@ function main() {
     const missing = pins.filter((p) => !ahead.some((a) => a.index === p.index) && !exists(p));
     const stale = differing.filter((p) => !ahead.includes(p));
     const androidStale = androidPins(text, android);
-    for (const p of ahead) console.log(`${rel}:${p.line}: ${p.repo} ${p.version} はまだ公開されていません。公開を待ってください`);
+    for (const p of ahead) console.log(`${rel}:${p.line}: ${p.repo} ${p.version} is not published yet; wait for it`);
     unpublished += ahead.length;
     if (!fix) {
       for (const p of missing) console.log(`${rel}:${p.line}: ${p.repo} ${p.version}${p.suffix} does not exist`);

@@ -185,22 +185,22 @@ test('a workflow with only unsupported cargo steps is reported as unchecked, a p
   delete process.env.GITHUB_ACTIONS;
   t.after(() => actions !== undefined && (process.env.GITHUB_ACTIONS = actions));
   const check = (changed) => checkRust({ source, name: 'a', commit, changed, env, root: join(temp(t), 'out') });
-  assert.deepEqual((await check(['src/lib.rs'])).skipped, ['対応していないコマンドです: cargo test -- --ignored']);
+  assert.deepEqual((await check(['src/lib.rs'])).skipped, ['unsupported command: cargo test -- --ignored']);
   assert.deepEqual((await check(['docs/a.md'])).skipped, []);
 });
 
 test('reasons that are not the code', () => {
   assert.match(environmentReason('The system library `gtk+-3.0` required by crate `gtk-sys` was not found.'), /gtk\+-3\.0/);
   assert.match(environmentReason('rust-lld: error: unable to find library -lxdo'), /xdo/);
-  assert.match(environmentReason('(signal: 9, SIGKILL: kill)'), /メモリ/);
+  assert.match(environmentReason('(signal: 9, SIGKILL: kill)'), /memory/);
   assert.equal(environmentReason('error[E0308]: mismatched types'), null);
-  assert.match(fetchReason("Couldn't resolve host name"), /ネットワーク/);
+  assert.match(fetchReason("Couldn't resolve host name"), /network/);
   assert.equal(fetchReason('error: the lock file needs to be updated but --locked was passed'), null);
   assert.match(fetchReason('error: No space left on device (os error 28)'), /tmpfs/);
-  assert.match(environmentReason("bwrap: Can't make overlay mount"), /隔離/);
-  assert.match(environmentReason('error: linker `cc` not found'), /道具/);
+  assert.match(environmentReason("bwrap: Can't make overlay mount"), /sandbox/);
+  assert.match(environmentReason('error: linker `cc` not found'), /build tool/);
   const newer = 'error[E0658]: use of unstable library feature\nerror: unknown lint: `clippy::new_one`\nerror: could not compile `a`';
-  assert.match(environmentReason(newer, { otherVersion: true }), /版/);
+  assert.match(environmentReason(newer, { otherVersion: true }), /differs from the one of CI/);
   assert.equal(environmentReason(newer), null);
   assert.equal(environmentReason(`${newer}\nerror[E0308]: mismatched types`, { otherVersion: true }), null);
 });

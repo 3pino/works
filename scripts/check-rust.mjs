@@ -175,21 +175,21 @@ export function reaches(manifest, changed, crates, outside) {
 export function environmentReason(output, { otherVersion = false } = {}) {
   const text = output.replace(/\x1b\[[0-9;]*m/g, '');
   let m;
-  if (/^bwrap: /.test(text)) return `隔離を始められません（${text.split('\n')[0].slice(0, 200)}）`;
-  if ((m = /The system library `([^`]+)` required by/.exec(text))) return `この PC にライブラリ ${m[1]} がありません`;
-  if ((m = /(?:unable to find library|cannot find) -l(\S+)/.exec(text))) return `この PC にライブラリ ${m[1]} がありません`;
+  if (/^bwrap: /.test(text)) return `cannot start the sandbox (${text.split('\n')[0].slice(0, 200)})`;
+  if ((m = /The system library `([^`]+)` required by/.exec(text))) return `this PC has no library ${m[1]}`;
+  if ((m = /(?:unable to find library|cannot find) -l(\S+)/.exec(text))) return `this PC has no library ${m[1]}`;
   if (/pkg-config.*(could not be run|command could not be found)|failed to find tool|is `cmake` not installed|linker `[^`]+` not found|Unable to find libclang|Could not find `protoc`/i.test(text)) {
-    return 'この PC にビルドの道具がありません';
+    return 'this PC has no build tool it needs';
   }
-  if (/No space left on device/.test(text)) return '出力を置く tmpfs がいっぱいです';
-  if (/signal: 9\b|SIGKILL/.test(text)) return 'コンパイラが強制終了されました（メモリ不足）';
-  if (/requires rustc [\d.]+ or newer|is not supported by the following packages?:|requires a newer version of Cargo/i.test(text)) return 'この PC の Rust が古い版です';
-  if ((m = /^.*Read-only file system.*$/m.exec(text))) return `隔離した環境では書けない場所が必要です（${m[0].trim().slice(0, 300)}）`;
-  if (/failed to lookup address information|Temporary failure in name resolution/.test(text)) return '隔離した環境にはネットワークがありません';
+  if (/No space left on device/.test(text)) return 'the tmpfs for the outputs is full';
+  if (/signal: 9\b|SIGKILL/.test(text)) return 'the compiler was killed (out of memory)';
+  if (/requires rustc [\d.]+ or newer|is not supported by the following packages?:|requires a newer version of Cargo/i.test(text)) return 'the Rust of this PC is too old';
+  if ((m = /^.*Read-only file system.*$/m.exec(text))) return `the sandbox is read-only where it needs to write (${m[0].trim().slice(0, 300)})`;
+  if (/failed to lookup address information|Temporary failure in name resolution/.test(text)) return 'the sandbox has no network';
   if (otherVersion) {
     const errors = text.split('\n').filter((l) => /^error(\[E\d+\])?: /.test(l) && !/^error: (could not compile|aborting due)/.test(l));
     if (errors.length > 0 && errors.every((l) => /^error\[E0658\]|unknown lint|lint expectation is unfulfilled/.test(l))) {
-      return 'この PC の Rust が CI と違う版です';
+      return 'the Rust of this PC differs from the one of CI';
     }
   }
   return null;
@@ -198,7 +198,7 @@ export function environmentReason(output, { otherVersion = false } = {}) {
 /** Why a failed `cargo fetch` says nothing about the code, or null. */
 export function fetchReason(output) {
   return /Couldn't resolve|Could not resolve|failed to (download|connect)|network|timed out|Connection (reset|refused)|SSL|spurious/i.test(output)
-    ? '依存 crate を取得できません（ネットワーク）'
+    ? 'cannot fetch the crates (network)'
     : environmentReason(output);
 }
 
@@ -480,7 +480,7 @@ export function placeholders(tree, files) {
   }
 }
 
-const label = (c) => `cargo ${c.tool} ${c.args.join(' ')}${c.manifest === 'Cargo.toml' ? '' : `（${posix.dirname(c.manifest)}）`}`;
+const label = (c) => `cargo ${c.tool} ${c.args.join(' ')}${c.manifest === 'Cargo.toml' ? '' : ` (${posix.dirname(c.manifest)})`}`;
 
 /**
  * What a commit's changes call for: { todo: [command], diffs, unknown: [line], files }, or null when nothing of Rust is
@@ -533,7 +533,7 @@ export async function checkRust({ source, name, commit, changed, env, log = (lin
     return result;
   };
   // the check itself broke (not a failure of cargo): say so, and do not stop the push
-  const broken = (e) => skip(`Rust の検査を実行できません: ${e.stderr?.toString().trim() || e.message}`);
+  const broken = (e) => skip(`cannot run the Rust check: ${e.stderr?.toString().trim() || e.message}`);
   if (process.env.GITHUB_ACTIONS) return result;
   let release;
   let umask;
@@ -541,23 +541,23 @@ export async function checkRust({ source, name, commit, changed, env, log = (lin
     const plan = planRust({ source, commit, changed, env });
     if (!plan) return result;
     const { todo, diffs, files } = plan;
-    for (const line of plan.unknown) result.skipped.push(`対応していないコマンドです: ${line}`);
+    for (const line of plan.unknown) result.skipped.push(`unsupported command: ${line}`);
     if (todo.length === 0) return result;
-    if (env.CHECK_PUSH_RUST === '0') return skip('CHECK_PUSH_RUST=0 が指定されています');
-    if (process.platform !== 'linux') return skip('Linux 以外では動かしません');
+    if (env.CHECK_PUSH_RUST === '0') return skip('CHECK_PUSH_RUST=0 is set');
+    if (process.platform !== 'linux') return skip('runs on Linux only');
 
     const base = outputRoot(root);
-    if (!base) return skip('出力を置く場所が tmpfs ではありません');
+    if (!base) return skip('no tmpfs for the outputs');
     const cargoHome = env.CARGO_HOME || join(homedir(), '.cargo');
     const rustupHome = env.RUSTUP_HOME || join(homedir(), '.rustup');
     try {
       output('bwrap', ['--unshare-all', '--ro-bind', '/', '/', 'true']);
     } catch {
-      return skip('隔離に使う bwrap が使えません');
+      return skip('cannot use bwrap for the sandbox');
     }
 
-    release = await lock(join(base, 'lock'), () => log('別の Rust の検査が終わるのを待っています'));
-    if (!release) return skip(`別の Rust の検査が ${LOCK_WAIT_SECONDS / 60} 分で終わりません`);
+    release = await lock(join(base, 'lock'), () => log('waiting for another Rust check to end'));
+    if (!release) return skip(`another Rust check did not end in ${LOCK_WAIT_SECONDS / 60} min`);
     // CI's umask: tests check the permissions of the directories and files they make
     umask = process.umask(0o022);
 
@@ -567,15 +567,15 @@ export async function checkRust({ source, name, commit, changed, env, log = (lin
     evict(base, dir);
     // this repository's outputs are used again, so they count as room for them
     const own = size(dir);
-    if (!makeRoom(base, dir, () => freeSpace(base) + own >= MIN_FREE)) return skip(`空きメモリが ${MIN_FREE / GIB} GiB 未満です`);
+    if (!makeRoom(base, dir, () => freeSpace(base) + own >= MIN_FREE)) return skip(`less than ${MIN_FREE / GIB} GiB of memory is free`);
     const tree = freshTree(source, dir, commit, env);
 
     const latest = latestStable(base);
     const toolchain = chooseToolchain(installedToolchains(env, rustupHome), latest);
-    if (!toolchain) return skip('clippy の入った Rust がありません（rustup component add clippy）');
+    if (!toolchain) return skip('no Rust with clippy (run: rustup component add clippy)');
     const otherVersion = latest !== toolchain.version;
-    result.toolchain = latest && otherVersion ? `${toolchain.version}。CI は ${latest}` : toolchain.version;
-    log(`Rust の検査を始めます（${result.toolchain}）`);
+    result.toolchain = latest && otherVersion ? `${toolchain.version}; CI uses ${latest}` : toolchain.version;
+    log(`starting the Rust check (${result.toolchain})`);
 
     // the sources of missing crates, outside the sandbox (cargo fetch runs no code of them)
     const outside = { ...env, RUSTUP_TOOLCHAIN: toolchain.name, RUSTUP_AUTO_INSTALL: '0' };
@@ -585,9 +585,9 @@ export async function checkRust({ source, name, commit, changed, env, log = (lin
       const fetched = await run('cargo', ['fetch', '--target', TARGET, '--manifest-path', manifest, ...(locked ? ['--locked'] : [])], { cwd: tree, env: outside });
       if (fetched.ok) continue;
       unfetched.add(manifest);
-      const reason = fetched.timedOut ? '依存 crate の取得が時間内に終わりません' : fetchReason(fetched.output);
+      const reason = fetched.timedOut ? 'fetching the crates timed out' : fetchReason(fetched.output);
       if (reason) result.skipped.push(reason);
-      else result.failures.push({ label: `cargo fetch（${manifest}）`, output: fetched.output });
+      else result.failures.push({ label: `cargo fetch (${manifest})`, output: fetched.output });
     }
 
     placeholders(tree, files);
@@ -623,7 +623,7 @@ export async function checkRust({ source, name, commit, changed, env, log = (lin
         if (command.tool === 'test') tested.add(command.job);
         continue;
       }
-      const reason = ran.timedOut ? `${TIMEOUT_MINUTES} 分で終わりません` : environmentReason(ran.output, { otherVersion });
+      const reason = ran.timedOut ? `did not end in ${TIMEOUT_MINUTES} min` : environmentReason(ran.output, { otherVersion });
       if (reason) result.skipped.push(`${label(command)}: ${reason}`);
       else result.failures.push({ label: label(command), output: ran.output });
     }
@@ -633,7 +633,7 @@ export async function checkRust({ source, name, commit, changed, env, log = (lin
         treeGit(tree, ['diff', '--no-ext-diff', '--no-textconv', '--exit-code', '--stat', '--', ...diff.paths], env);
         result.ran++;
       } catch (e) {
-        result.failures.push({ label: `git diff --exit-code ${diff.paths.join(' ')}`, output: `試験が書き直したファイルがコミットされていません\n${e.stdout}` });
+        result.failures.push({ label: `git diff --exit-code ${diff.paths.join(' ')}`, output: `the tests rewrote files; commit them\n${e.stdout}` });
       }
     }
     evict(base, dir);
@@ -649,5 +649,5 @@ export async function checkRust({ source, name, commit, changed, env, log = (lin
 /** The lines of `check-push --list`. */
 export function listRust(ciText) {
   const { commands, unknown } = rustSteps(parseYaml(ciText));
-  return [...commands.map(label), ...unknown.map((l) => `${l}（対応していないため動かさない）`)];
+  return [...commands.map(label), ...unknown.map((l) => `${l}: unsupported, not run`)];
 }

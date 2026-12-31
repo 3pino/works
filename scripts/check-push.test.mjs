@@ -56,8 +56,8 @@ jobs:
     [
       ['a', 'web', 'npm test', null],
       ['a', 'tool', '# a comment\nnode --test a.test.mjs\n\nnode --test \\\n  b.test.mjs', null],
-      ['b', 'app', 'npm run check', '条件つき'],
-      ['b', 'app', 'echo one two', '条件つき'],
+      ['b', 'app', 'npm run check', 'conditional'],
+      ['b', 'app', 'echo one two', 'conditional'],
     ],
   );
 });
@@ -136,7 +136,7 @@ jobs:
     [`${WORKS} check-pins`, 'works', false],
     ['node --test a.test.mjs', 'test', true],
   ]);
-  assert.deepEqual(skipped.map((c) => c.reason), ['対象外のコマンド', '環境変数が必要', 'shell: pwsh']);
+  assert.deepEqual(skipped.map((c) => c.reason), ['not a known check', 'needs environment variables', 'shell: pwsh']);
 });
 
 test('tags and deletions are not checked', () => {
@@ -281,7 +281,7 @@ test('hook: a failing check stops the push, from the main checkout and from a wo
     commit(cwd, branch);
     const ok = push(cwd, 'origin', branch);
     assert.equal(ok.status, 0, ok.stdout + ok.stderr);
-    assert.match(ok.stdout + ok.stderr, /push 前の検査: 成功/);
+    assert.match(ok.stdout + ok.stderr, /pre-push check: passed/);
 
     write(cwd, 'app/value.mjs', 'export const value = 2;\n');
     commit(cwd, 'break');
@@ -289,9 +289,9 @@ test('hook: a failing check stops the push, from the main checkout and from a wo
     const before = git(cwd, 'status', '--porcelain') + git(cwd, 'ls-files', '-s');
     const bad = push(cwd, 'origin', branch);
     assert.notEqual(bad.status, 0);
-    assert.match(bad.stderr, /push 前の検査: 失敗（1 件）/);
-    assert.match(bad.stderr, /✗ npm test（app）/);
-    assert.match(bad.stderr, /もう一度実行: npx .* check-push/);
+    assert.match(bad.stderr, /pre-push check: failed \(checks: 1\)/);
+    assert.match(bad.stderr, /✗ npm test \(app\)/);
+    assert.match(bad.stderr, /to run again: npx .* check-push/);
     assert.equal(git(cwd, 'status', '--porcelain') + git(cwd, 'ls-files', '-s'), before);
     assert.equal(readFileSync(join(cwd, 'uncommitted.txt'), 'utf8'), 'mine\n');
     assert.equal(existsSync(join(cwd, 'app', 'node_modules')), false);
@@ -308,7 +308,7 @@ test('hook: the pushed commit is checked, not the working tree; a passed tree is
   write(repo, 'app/value.mjs', 'export const value = 2;\n'); // not committed
   const first = push(repo, 'origin', 'main');
   assert.equal(first.status, 0, first.stdout + first.stderr);
-  assert.match(first.stdout + first.stderr, /成功（1 件、\d+ 秒。対象外 1 件）/);
+  assert.match(first.stdout + first.stderr, /passed \(checks: 1, \d+ s; not run: 1\)/);
   assert.equal(runs(), 1);
 
   // the same tree on another branch passes from the record
@@ -328,13 +328,13 @@ test('by hand: exit codes, and only documents changed leave the tests out', posi
   const { repo, env, git, write, commit, push } = fixture(t);
   const run = (...args) => spawnSync('node', [SCRIPT, ...args], { cwd: repo, env, encoding: 'utf8' });
   assert.equal(run().status, 0);
-  assert.match(run('--list').stdout, /実行する検査\n {2}npm test（app）\n対象外\n {2}cargo build/);
+  assert.match(run('--list').stdout, /checks to run\n {2}npm test \(app\)\nnot run\n {2}cargo build/);
   assert.equal(run('nothing').status, 2);
   assert.equal(push(repo, 'origin', 'main').status, 0);
   write(repo, 'README.md', 'text\n');
   commit(repo, 'docs');
   const docs = push(repo, 'origin', 'main');
-  assert.match(docs.stdout + docs.stderr, /成功（0 件.*型の検査と試験は省略/);
+  assert.match(docs.stdout + docs.stderr, /passed \(checks: 0,.*type checks and tests left out/);
   write(repo, 'app/value.mjs', 'export const value = 2;\n');
   commit(repo, 'break');
   assert.equal(run().status, 1);
