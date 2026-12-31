@@ -32,6 +32,10 @@
 // branch (first parents; a shallow checkout is deepened). The time of a tag is its tagger date (of a lightweight tag the
 // commit date, which can only make the check stricter). It fails as before when a time cannot be told, without a
 // declared version, and on a commit that is already tagged outside its tag build (pins.yml).
+// While a stable version vX.Y.Z is being published (the commit tagged vX.Y.Z counts too), every pin that is behind is a
+// warning if the pins to other 3pino repositories and actions are those of the last vX.Y.Z-beta.N tag: the stable
+// version is built from what was checked in the beta. The beta is fetched from GitHub, so a checkout without tags or
+// history gives the same result.
 // These always fail: a version that does not exist or is not published yet, different versions of one repository
 // within the checkout, a lock that does not hold the pinned version, and an Android version that differs.
 // Exit code: 1 for the failures above (without --fix), 2 if the tags or the latest release could not be read, 0 otherwise.
@@ -295,6 +299,37 @@ export function isUnpublished(version, published) {
   return version !== published && latestVersion([version, published], 'full') === version;
 }
 
+/** The last beta tag of the stable version `declared` (`vX.Y.Z`) among the tag names, or null. */
+export function latestBeta(declared, names) {
+  if (!declared || !SEMVER.test(declared)) return null;
+  const prefix = `${declared}-beta.`;
+  const numbers = names.filter((n) => n.startsWith(prefix) && /^\d+$/.test(n.slice(prefix.length))).map((n) => Number(n.slice(prefix.length)));
+  return numbers.length > 0 ? `${prefix}${Math.max(...numbers)}` : null;
+}
+
+/**
+ * The repositories whose pinned versions differ between two lists of pins: [{ repo, there, here }] (`there` and `here`
+ * are the versions joined with `/`, empty where the repository is not pinned). Pins to `selfRepo` are left out: they
+ * follow the version that is being published.
+ */
+export function pinDifference(there, here, selfRepo) {
+  const versions = (pins) => {
+    const byRepo = new Map();
+    for (const pin of pins) {
+      if (pin.repo === selfRepo) continue;
+      if (!byRepo.has(pin.repo)) byRepo.set(pin.repo, new Set());
+      byRepo.get(pin.repo).add(pin.version + pin.suffix);
+    }
+    return new Map([...byRepo].map(([repo, set]) => [repo, [...set].sort().join('/')]));
+  };
+  const a = versions(there);
+  const b = versions(here);
+  return [...new Set([...a.keys(), ...b.keys()])]
+    .filter((repo) => a.get(repo) !== b.get(repo))
+    .sort()
+    .map((repo) => ({ repo, there: a.get(repo) ?? '', here: b.get(repo) ?? '' }));
+}
+
 /** Pins that are behind: [{ ...pin, latest }]. `latestOf(repo, kind, pin)` returns the latest version (or null). */
 export function stalePins(pins, latestOf) {
   const stale = [];
@@ -403,12 +438,12 @@ export function isTransient(message) {
 }
 
 /** Runs a command that reads from GitHub, waiting and trying again after a transient failure. */
-function readRemote(command, args) {
+function readRemote(command, args, env = process.env) {
   for (let attempt = 1; ; attempt++) {
     try {
       return execFileSync(command, args, {
         encoding: 'utf8',
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+        env: { ...env, GIT_TERMINAL_PROMPT: '0' },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (e) {
@@ -423,27 +458,61 @@ function remoteTags(repo) {
   return parseTagRefs(readRemote('git', ['ls-remote', '--tags', `https://github.com/${repo}.git`]));
 }
 
-/** tag -> when it was made (ms). Fetches only the tags and their commits. */
-function remoteTagTimes(repo, names) {
+/**
+ * Fetches the tags of `repo` with their commits (depth 1) into a new bare repository, and returns `read(git)`.
+ * `git(args, options)` runs git there.
+ */
+function withFetchedTags(repo, names, fetchOptions, read) {
   const dir = mkdtempSync(join(tmpdir(), 'check-pins-tags-'));
   // a git hook's variables must not point these commands at the checkout
   const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
   for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_INDEX_FILE']) delete env[k];
-  const git = (...args) => execFileSync('git', [`--git-dir=${dir}`, ...args], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const git = (args, options) =>
+    execFileSync('git', [`--git-dir=${dir}`, ...args], { env, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], ...options });
   try {
-    git('init', '-q', '--bare');
+    git(['init', '-q', '--bare']);
     const refs = names.map((n) => `refs/tags/${n}:refs/tags/${n}`);
-    git('fetch', '-q', '--depth=1', '--filter=tree:0', `https://github.com/${repo}.git`, ...refs);
-    const out = git('for-each-ref', '--format=%(refname:strip=2) %(creatordate:unix)', 'refs/tags');
+    readRemote('git', [`--git-dir=${dir}`, 'fetch', '-q', '--depth=1', ...fetchOptions, `https://github.com/${repo}.git`, ...refs], env);
+    return read(git);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** tag -> when it was made (ms). Fetches only the tags and their commits. */
+function remoteTagTimes(repo, names) {
+  return withFetchedTags(repo, names, ['--filter=tree:0'], (git) => {
+    const out = git(['for-each-ref', '--format=%(refname:strip=2) %(creatordate:unix)', 'refs/tags']);
     return new Map(
       out
         .split('\n')
         .filter(Boolean)
         .map((line) => [line.split(' ')[0], Number(line.split(' ')[1]) * 1000]),
     );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
+}
+
+/** The pins in the checked files of a tag of `repo`, read from GitHub. */
+function remoteTagPins(repo, tag) {
+  return withFetchedTags(repo, [tag], [], (git) => {
+    // `<mode> <type> <object>\t<path>`
+    const blobs = git(['ls-tree', '-r', '-z', '--full-tree', `refs/tags/${tag}^{commit}`], { maxBuffer: 1 << 28 })
+      .split('\0')
+      .filter(Boolean)
+      .map((entry) => ({ meta: entry.slice(0, entry.indexOf('\t')).split(' '), path: entry.slice(entry.indexOf('\t') + 1) }))
+      .filter(({ meta, path }) => meta[1] === 'blob' && !SKIPPED_FILE.test(path));
+    // `<object> blob <size>\n<content>\n` for each
+    const out = git(['cat-file', '--batch'], { input: blobs.map((b) => b.meta[2]).join('\n'), encoding: null, maxBuffer: 1 << 30 });
+    const pins = [];
+    for (let at = 0; at < out.length; ) {
+      const start = out.indexOf('\n', at) + 1;
+      const end = start + Number(out.toString('utf8', at, start).split(' ')[2]);
+      const content = out.subarray(start, end);
+      if (!content.includes(0)) pins.push(...findPins(content.toString('utf8')));
+      at = end + 1;
+    }
+    return pins;
+  });
 }
 
 function publishedVersion(repo) {
@@ -518,6 +587,29 @@ function main() {
   const reason = releaseReason({ strict, ref: process.env.GITHUB_REF, declared, tags: ownTags, head });
   // the declared version is being published now (not a commit whose release is over)
   const publishing = Boolean(declared && ownTags && (process.env.GITHUB_REF === `refs/tags/${declared}` || !ownTags.has(declared)));
+  /** The text of a checked file, or null for a binary one. */
+  const textOf = (rel) => {
+    const buf = readFileSync(join(root, rel));
+    return buf.includes(0) ? null : buf.toString('utf8');
+  };
+  // The beta this stable version comes from. The tagged commit counts too: CI of its branch may run after the tag push
+  const beta = publishing || ownTags?.get(declared) === head ? latestBeta(declared, [...(ownTags?.keys() ?? [])]) : null;
+  let fromBeta; // pinDifference from the beta; read when a pin is behind, null if the beta cannot be read
+  /** Whether this is a stable version with the pins of its beta. */
+  const samePinsAsBeta = () => {
+    if (!beta) return false;
+    if (fromBeta === undefined) {
+      try {
+        const here = files.flatMap((rel) => findPins(textOf(rel) ?? ''));
+        fromBeta = pinDifference(remoteTagPins(selfRepo, beta), here, selfRepo);
+      } catch (e) {
+        console.error(`Could not read ${beta} of ${selfRepo}: ${String(e.message).split('\n')[0]}`);
+        failed = true;
+        fromBeta = null;
+      }
+    }
+    return fromBeta?.length === 0;
+  };
   let bumped;
   /** Whether every version newer than the pin was tagged after this version was bumped. */
   const newerThanBump = (pin) => {
@@ -551,6 +643,7 @@ function main() {
   let unpublished = 0;
   let warned = 0;
   let later = 0;
+  let asInBeta = 0;
   let wrong = 0;
   const allPins = [];
   // dir -> Set of name@spec to install there
@@ -560,9 +653,8 @@ function main() {
     for (const s of specs) npmInstalls.get(dir).add(s);
   };
   for (const rel of files) {
-    const buf = readFileSync(join(root, rel));
-    if (buf.includes(0)) continue;
-    const text = buf.toString('utf8');
+    const text = textOf(rel);
+    if (text === null) continue;
     const pins = findPins(text);
     allPins.push(...pins.map((p) => ({ ...p, rel })));
     const differing = stalePins(pins, latestOf);
@@ -584,6 +676,9 @@ function main() {
       if (!fix && (!reason || (p.repo === selfRepo && !declared))) {
         warn(rel, p.line, message);
         warned++;
+      } else if (!fix && p.repo !== selfRepo && samePinsAsBeta()) {
+        warn(rel, p.line, `${message} (same pins as ${beta})`);
+        asInBeta++;
       } else if (!fix && newerThanBump(p)) {
         warn(rel, p.line, `${message} (tagged after the version bump)`);
         later++;
@@ -633,7 +728,8 @@ function main() {
       console.log(`${warned} pin(s) are behind the latest version. A warning for now; it fails when a version is published.`);
     }
     if (later > 0) console.log(`${later} pin(s) are behind tags made after the version bump. A warning only.`);
-    if (warned === 0 && later === 0 && unpublished === 0 && wrong === 0) console.log('All pins are the latest.');
+    if (asInBeta > 0) console.log(`${asInBeta} pin(s) are behind, but the pins are those of ${beta}. A warning only.`);
+    if (warned === 0 && later === 0 && asInBeta === 0 && unpublished === 0 && wrong === 0) console.log('All pins are the latest.');
   } else if (fix) {
     if (behind > 0) console.log(`Updated ${behind} pin(s).`);
     console.log('Refresh the lock files:');
@@ -647,6 +743,10 @@ function main() {
     console.log('  Cargo.toml: cargo update -p <crate> (or any cargo build)');
   } else {
     if (reason && behind > 0) console.log(`Pins that are behind fail here: ${reason}.`);
+    if (fromBeta?.length) {
+      const list = fromBeta.map((d) => `${d.repo} ${d.there || 'none'} there, ${d.here || 'none'} here`).join('; ');
+      console.log(`The pins are not those of ${beta}: ${list}.`);
+    }
     process.exitCode = 1;
   }
 }

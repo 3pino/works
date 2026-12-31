@@ -1,6 +1,6 @@
 # アプリを GitHub Releases で出す
 
-最終更新: v0.28.2
+最終更新: v0.29.6
 
 3pino Works のアプリ（デスクトップ・Android）は、GitHub Releases で配る。ストアには出さない。デスクトップの配布物は、Linux が `.deb`、Windows がインストーラー。出す OS はアプリごとに違う（Kakiume は Android が無く、Widfull は Android のみ）。
 共通の手順は、このリポジトリの**アクション**と**ツール**にまとめてある。アプリの `release.yml` は、それを呼ぶ形にして、アプリ固有の部分（ビルドの設定・同梱物の確認・サーバーなど）のみを持つ。
@@ -10,7 +10,7 @@
 
 タグ `vX.Y.Z` を push すると、`release.yml` が次を行う。公開は**最後の 1 回のみ**。
 
-1. **版の照合と、下書きのリリース**（アクション `release-create`）: タグと、`scripts/version-files.txt` に並べた各ファイルの版がそろっているか。違えば止める。タグのときは、古い固定が無いか（`check-pins --strict`）も確認する。問題が無ければ、下書きのリリースを作る（作成時のレスポンスから ID を受け取る。下書きはタグで検索できないことがあるため）
+1. **版の照合と、下書きのリリース**（アクション `release-create`）: タグと、`scripts/version-files.txt` に並べた各ファイルの版がそろっているか。違えば止める。タグのときは、古い固定が無いか（`check-pins --strict`。[確認したベータ版から正式版を出す](#確認したベータ版から正式版を出す)ときは警告）も確認する。問題が無ければ、下書きのリリースを作る（作成時のレスポンスから ID を受け取る。下書きはタグで検索できないことがあるため）
 2. **ビルド**（Linux・Windows・Android など。並列）: 署名つきで作り、下書きへ載せる（アクション `tauri-build`）
 3. **公開**（アクション `release-publish`）: アプリが出す形式（`bundles`）の `.sig` から `latest.json` を作って添付し、下書きを外して「最新（latest）」にする
 
@@ -46,6 +46,17 @@ git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここ�
 - 版の並びは semver: `0.3.0-beta.1` < `0.3.0-beta.2` < `0.3.0`。ベータ版を入れた人にも、正式版 `0.3.0` が更新として出る
 - Android の versionCode は `-beta.N` を見ない（ベータ版と正式版で同じ）。上書きのインストールはできる
 - `beta` 以外（`rc`・`alpha`）や、`+` のビルド情報は使わない
+
+## 確認したベータ版から正式版を出す
+
+ベータ版のタグからブランチを作り、版のみを上げる。固定は上げず、`rollout` もしない。
+
+```sh
+git switch -c release/vX.Y.Z vX.Y.Z-beta.N
+npx --yes -p github:3pino/works#v0.29.6 release-version bump X.Y.Z
+```
+
+あとは「版を上げる」と同じ。固定がそのベータ版と同じなら、新しいタグが出ていても `check-pins` は警告になる（[conventions.md](conventions.md) の「依存の版」）。
 
 ## アクション
 
