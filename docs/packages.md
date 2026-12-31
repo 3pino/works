@@ -1,6 +1,6 @@
 # 3pino の共通パッケージ早見表
 
-最終更新: v0.29.1
+最終更新: v0.29.3
 
 「どれに何を足すか」「どれが何に頼るか」を 1 か所で確認するための表です。
 各パッケージの詳しい説明は、それぞれの README を見てください。
@@ -49,6 +49,10 @@ graph LR
   w --> ui
   w --> ds
 
+  h([hastrok]) --> app
+  h --> ui
+  h --> ds
+
   explorer --> app
   explorer --> ui
   explorer --> viewer
@@ -88,12 +92,12 @@ graph LR
 | `tauri-plugin-apk-updater` | Android で、GitHub Releases の APK を取って、インストーラーを開く | Kakiume 以外（Kakiume は Android が無い） |
 | `tauri-plugin-haptics` | Android で、操作の合図の短い振動。アプリの設定・サイレント・集中モードで止める。Web 側は `@3pino/app-kit-web/core/haptics` の `createHaptics` | Disnans・Fixplor・Widfull |
 | `tauri-plugin-shizuku` | Android の権限や設定を確認・修正する | Android 対応の全アプリ |
-| `tauri-plugin-pinohub` | Pinohub との連携: 3pino Works Server のアドレスと状態を尋ねる（Android は Pinohub に、PC は起動している Pinohub。停止中は設定ファイル）。Android では、Pinohub が渡す通知を受ける（`PinohubHandler`）。画面は `@3pino/app-kit-web/pinohub` | Disnans・Fixplor・Kakiume・Offsave |
+| `tauri-plugin-pinohub` | Pinohub との連携: 3pino Works Server のアドレスと状態を尋ねる（Android は Pinohub に、PC は起動している Pinohub。停止中は設定ファイル）。Android では、Pinohub が渡す通知を受ける（`PinohubHandler`）。画面は `@3pino/app-kit-web/pinohub` | Disnans・Fixplor・Hastrok・Kakiume・Offsave |
 | `pinohub-link` | Tauri を使わない CLI 向けに、サーバーのアドレスと Pinohub の状態を読む（`tauri-plugin-pinohub` の中身） | 直接使うアプリはまだ無い |
 | `tauri-plugin-diag` | 診断ログの記録・プレビュー・保存・共有・削除・サーバー送信。Tauri に依存しない部分は `diag-log`。画面は `@3pino/app-kit-web/diag` | すべて |
 | `tauri-plugin-dev` | 開発者 CLI の要求（`screenshot`・`mobile`・`dom`・`eval`）を、デスクトップで受ける。通信は `dev-ipc`。画面は `@3pino/app-kit-web/dev` | Fixplor・Kakiume・Offsave・Pinohub |
 | `tauri-plugin-update-restart` | 更新のためにアプリを保存して終了（Android は中断）し、新しい版で元の状態に戻す。Pinohub からも依頼できる。画面は `@3pino/app-kit-web/core/updateRestart` | すべて |
-| `tauri-plugin-theme` | 全アプリ共通の[テーマ](themes.md)（CSS ファイル）。画面は `@3pino/app-kit-web/theme` | Disnans・Fixplor・Kakiume・Offsave・Pinohub・Widfull |
+| `tauri-plugin-theme` | 全アプリ共通の[テーマ](themes.md)（CSS ファイル）。画面は `@3pino/app-kit-web/theme` | Disnans・Fixplor・Hastrok・Kakiume・Offsave・Pinohub・Widfull |
 
 - crates.io には出さない。`Cargo.toml` に **git の依存（タグ指定）**で書く: `{ git = "https://github.com/3pino/tauri-kit", tag = "vX.Y.Z" }`
 - `tauri-kit` の `with_platform(名前, &情報)` は、`window.<名前>` に OS の事実を入れる（Web 側は `configurePlatform({ globalName })`）。名前を `platform::DEFAULT_GLOBAL_NAME`（`__APP_PLATFORM__`）にすれば、Web 側の指定は要らない
