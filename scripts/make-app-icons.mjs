@@ -115,7 +115,6 @@ export function spacedPath(d) {
   }
 }
 
-/** The path data of one element of the line art. */
 function elementPath(tag, attrs) {
   const value = (name, fallback = 0) => (attrs[name] === undefined ? fallback : Number(attrs[name]));
   const n = (x) => String(Number(x.toFixed(4)));
@@ -152,7 +151,6 @@ export function pathData(inner) {
   );
 }
 
-/** The Android notification icon: the line art in white. */
 export function notificationXml(inner) {
   const paths = pathData(inner).map(
     (data) => `    <path
@@ -174,7 +172,6 @@ ${paths.join('\n')}
 `;
 }
 
-/** Returns the first icon.svg found from dir upwards. */
 function findIcon(dir) {
   for (let d = resolve(dir); ; d = dirname(d)) {
     const path = join(d, 'icon.svg');

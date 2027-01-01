@@ -450,7 +450,6 @@ export class Rollout {
     }
   }
 
-  /** Waits until none of `repos` is being released. */
   async waitNoRelease(r, repos, before) {
     const say = this.waiting(r);
     for (;;) {

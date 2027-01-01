@@ -733,7 +733,6 @@ function main() {
   } else if (fix) {
     if (behind > 0) console.log(`Updated ${behind} pin(s).`);
     console.log('Refresh the lock files:');
-    // npm keeps the locked commit of a git dependency on a plain `npm install`; name them
     for (const [dir, specs] of npmInstalls) {
       if (specs.size === 0) continue;
       const cd = dir === '.' ? '' : `cd ${dir} && `;

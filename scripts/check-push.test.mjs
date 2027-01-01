@@ -205,8 +205,6 @@ test('concurrent runs use separate checkouts; a lock of a dead process is taken 
   assert.equal(takeSlot(dir).dir, first.dir);
 });
 
-// ---- the hook with real git ------------------------------------------------------------------------------------------
-
 /** A repository with works' hooks/pre-push, a bare remote, and an `npx` that runs this checkout's check-push. */
 function fixture(t) {
   const base = mkdtempSync(join(tmpdir(), 'check-push-'));

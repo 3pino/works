@@ -28,8 +28,6 @@ const LOCK_WAIT_SECONDS = 15 * 60;
 const TMPFS_MAGIC = 0x01021994;
 const TARGET = 'x86_64-unknown-linux-gnu';
 
-// ---- ci.yml ----------------------------------------------------------------------------------------------------------
-
 const FLAGS = new Set(['--workspace', '--all-targets', '--locked', '--lib', '--bins', '--tests', '--no-default-features', '--all-features']);
 const VALUES = new Set(['-p', '--package', '--features', '--manifest-path']);
 
@@ -99,8 +97,6 @@ export function rustSteps(workflow) {
   return { commands: all, diffs, unknown };
 }
 
-// ---- what the changes reach ------------------------------------------------------------------------------------------
-
 const under = (file, dir) => dir === '' || file === dir || file.startsWith(`${dir}/`);
 const parent = (file) => (posix.dirname(file) === '.' ? '' : posix.dirname(file));
 
@@ -166,8 +162,6 @@ export function reaches(manifest, changed, crates, outside) {
   );
 }
 
-// ---- the failures that are not the code's ----------------------------------------------------------------------------
-
 /**
  * Why a failed cargo run says nothing about the code, or null. `otherVersion`: the Rust used here is not known to be
  * the CI's.
@@ -201,8 +195,6 @@ export function fetchReason(output) {
     ? 'cannot fetch the crates (network)'
     : environmentReason(output);
 }
-
-// ---- the outputs -----------------------------------------------------------------------------------------------------
 
 const onTmpfs = (path) => {
   try {
@@ -340,8 +332,6 @@ export function lock(file, waiting = () => {}, seconds = LOCK_WAIT_SECONDS) {
   });
 }
 
-// ---- toolchain -------------------------------------------------------------------------------------------------------
-
 const newer = (a, b) => a.localeCompare(b, 'en', { numeric: true }) > 0;
 
 /** The installed toolchain to use: the CI's version (the latest stable), else the newest that has clippy. */
@@ -387,8 +377,6 @@ function latestStable(root) {
     return known === null ? null : readFileSync(file, 'utf8');
   }
 }
-
-// ---- running ---------------------------------------------------------------------------------------------------------
 
 /**
  * The arguments of bwrap: the system read-only, the user's places empty, no network. Of the outputs in `dir` only the
@@ -646,7 +634,6 @@ export async function checkRust({ source, name, commit, changed, env, log = (lin
   }
 }
 
-/** The lines of `check-push --list`. */
 export function listRust(ciText) {
   const { commands, unknown } = rustSteps(parseYaml(ciText));
   return [...commands.map(label), ...unknown.map((l) => `${l}: unsupported, not run`)];
