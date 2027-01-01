@@ -79,7 +79,7 @@
 - `package.json` の `icons` に、タグで固定して書く:
 
   ```json
-  "icons": "npx --yes -p github:3pino/works#v0.29.7 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
+  "icons": "npx --yes -p github:3pino/works#v0.29.8 make-app-icons --hue 144 && tauri icon src-tauri/icons/icon-manifest.json"
   ```
 
 - アプリのアイコンとファビコン（`public/icon.svg`）は、`make-app-icons` の色のままにする（アプリごとに明るさを変えない）
@@ -161,8 +161,8 @@ SVG はスクリプトを含められる。次のように、「描く側」と�
 共通の部品や [apps.json](../apps.json) の変更を既定ブランチにマージした後、[rollout](../scripts/rollout.mjs) を実行する。
 
 ```sh
-npx --yes -p github:3pino/works#v0.29.7 rollout --dry-run   # 変更内容の表示のみ
-npx --yes -p github:3pino/works#v0.29.7 rollout             # 取り込み
+npx --yes -p github:3pino/works#v0.29.8 rollout --dry-run   # 変更内容の表示のみ
+npx --yes -p github:3pino/works#v0.29.8 rollout             # 取り込み
 ```
 
 - 固定・ロックファイル・ロゴ・アイコン・git のフックを最新にし、リポジトリごとの PR を CI の成功後にマージする。
