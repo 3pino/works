@@ -181,7 +181,6 @@ export function checkDocs({ files, readFile, exists, isDir }) {
     }
   }
 
-  // (3) docs/ files missing from the index
   if (exists(INDEX)) {
     const listed = new Set();
     for (const { target } of links(load(INDEX))) {
@@ -225,7 +224,6 @@ export function runOnRepo(root) {
   });
 }
 
-/** Exit code: 1 if there are errors, 0 if only warnings. */
 export function exitCode(result) {
   return result.errors.length > 0 ? 1 : 0;
 }

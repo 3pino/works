@@ -33,11 +33,8 @@ export const KINDS = ['typo', 'word', 'ui'];
 /** test directories / files and generated code (gen/) */
 const SKIPPED_FOR_WORDS = /(^|\/)(tests?|__tests__|gen)\/|\.(test|spec)\.[^/]+$|(^|\/)tests?(_\w+)?\.rs$/;
 const IGNORE_MARKER = 'check-typos:ignore';
-/** `re:<pattern>` in the word column is a regular expression (e.g. `re:サーバ(?!ー)` finds サーバ but not サーバー). */
 const REGEX_PREFIX = 're:';
-/** `noun:<lookbehinds><word>`: a verb stem used as a noun. parseList turns it into a `re:` entry (see nounPattern). */
 const NOUN_PREFIX = 'noun:';
-/** `alone:<word>`: a noun on its own. parseList turns it into a `re:` entry (see alonePattern). */
 const ALONE_PREFIX = 'alone:';
 /** Particles and the copula: what follows a noun and not a verb. Verb forms such as 直しにくい・直しがち・直しとく are left out. */
 const PARTICLES = [

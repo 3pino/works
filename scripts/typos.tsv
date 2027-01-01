@@ -8,7 +8,7 @@
 typo	猛予	猶予
 typo	戸るキー	戻るキー
 typo	頂んで	頼んで
-# A character swapped for a similar-looking one while writing (found in pinohub's notes)
+# A character swapped for a similar-looking one while writing
 typo	戦る	戻る
 typo	済、んだ	済ませた
 # One character swapped for a similar-looking one, with each form of the verb (戻る・戻った・戻れる…, 挟む・挟んだ・挟まれる…, 頼む・頼んだ・頼み…).
@@ -101,7 +101,7 @@ word	noun:(?<![お本])決まり	ルール（人が守る）・規則（名前�
 word	re:(入り?口|受け口|差し込み口|差込口|出入り?口|入力口|窓口)	直接の語（インターフェース・API・関数・受け取る側・エントリーポイント・受付など）
 word	re:(?<![人戸河火坑銀洗傷虫蛇噴吹開話])口(?=[をがはにへからのでもだけとや。、」）)])	直接の語（インターフェース・API・関数・受け取る側・エントリーポイントなど）
 # The words of the screens (ui: strings and markup only, not comments). One word for each thing in every app;
-# a spoken verb is fine in a note for developers. From pinohub's check-wording.
+# a spoken verb is fine in a note for developers.
 # The verbs are found only at the start or after a particle, a quote or the kana ま and 上 (そのまま入れる・以上入れて),
 # so 受け入れる・突き止める・気に入って are not found.
 ui	re:動いて|動け(?!る)	動作（「動作中」「動作しています」「動作できません」）

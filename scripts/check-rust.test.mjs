@@ -254,7 +254,7 @@ test('the sandbox empties the home, /run and /tmp with a limit, and cuts the net
   assert.ok(!args.includes('--share-net'));
 });
 
-// ---- the attacks of the review: what runs in the sandbox must not reach what runs outside ------------------------------
+// What runs in the sandbox must not reach what runs outside it
 
 const noSandbox =
   process.platform !== 'linux' || spawnSync('bwrap', ['--unshare-all', '--ro-bind', '/', '/', 'true']).status !== 0
@@ -274,7 +274,7 @@ function attack(t) {
   const tree = freshTree(source, dir, commit, env);
   const box = sandbox({ dir, cargoHome, rustupHome: '/nowhere', env: { PATH: '/usr/bin:/bin' } });
   const sh = (script) => spawnSync('bwrap', [...box, '--chdir', tree, 'sh', '-c', script], { encoding: 'utf8' });
-  // the tree, the target and the sources are writable as before
+  // the tree, the target and the sources are still writable
   const ok = sh(`touch new '${join(dir, 'target')}/built' '${join(cargoHome, 'registry')}/generated'`);
   assert.equal(ok.status, 0, ok.stderr);
   assert.ok(!existsSync(join(cargoHome, 'registry', 'generated')));

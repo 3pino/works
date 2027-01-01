@@ -7,8 +7,7 @@
 #
 # TRIES      max attempts (default 5)
 # WAIT_BASE  seconds to wait before the nth retry: WAIT_BASE * n (default 60; with 5 attempts the waits are
-#            60 + 120 + 180 + 240 = 10 minutes. 4 attempts at 30 seconds (3 minutes in all) was not enough
-#            for a 429 from Maven Central that lasted longer)
+#            60 + 120 + 180 + 240 = 10 minutes, as a 429 from Maven Central can last more than 3 minutes)
 #
 # To retry another kind of transient failure, add its pattern to PATTERNS.
 #

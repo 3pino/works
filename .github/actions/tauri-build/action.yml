@@ -161,7 +161,6 @@ runs:
       working-directory: ${{ inputs.project-path }}
       run: npm ci
 
-    # ---- desktop ----
     - name: Make the updater artifacts (.sig) on a tag
       if: inputs.job == 'desktop-release' && inputs.updater-artifacts == 'true' && github.ref_type == 'tag'
       shell: bash
@@ -211,7 +210,6 @@ runs:
       working-directory: ${{ inputs.project-path }}
       run: npx tauri build --no-bundle
 
-    # ---- Android ----
     # Gradle's downloads (Kotlin plugin and the rest) come from Maven Central, which answers 429 to a runner now and then,
     # and the waits of retry-transient.sh do not help when the whole runner is limited. So the downloads are cached.
     # The key prefix (gradle-<os>-) is the same for every job, so a run on a tag restores what the latest CI run on main saved.
@@ -248,7 +246,6 @@ runs:
       working-directory: ${{ inputs.project-path }}
       env:
         TARGET: ${{ inputs.android-target }}
-      # Retries only on transient failures such as Maven's 429 (Too Many Requests)
       run: bash "${{ github.action_path }}/../../../scripts/retry-transient.sh" npx tauri android build --debug --apk --target "$TARGET"
     - name: Kotlin unit tests
       if: inputs.job == 'android-debug' && inputs.gradle-tests != ''
@@ -279,7 +276,6 @@ runs:
       if: inputs.job == 'android-release'
       shell: bash
       working-directory: ${{ inputs.project-path }}
-      # Retries only on transient failures such as Maven's 429 (Too Many Requests)
       run: bash "${{ github.action_path }}/../../../scripts/retry-transient.sh" npx tauri android build --apk --target aarch64
     - id: name
       name: Name the APK and check its signature

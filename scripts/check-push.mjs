@@ -28,8 +28,6 @@ import { cargoCommand, checkRust, listRust } from './check-rust.mjs';
 export const CI_FILE = '.github/workflows/ci.yml';
 const TAIL_LINES = 20;
 
-// ---- ci.yml ----------------------------------------------------------------------------------------------------------
-
 /**
  * The subset of YAML that workflows use: block maps and lists, plain and quoted scalars, block scalars (| and >).
  * Flow collections ([...], {...}) are kept as their text; anchors are not supported.
@@ -228,8 +226,6 @@ export function plan(ciText, pkg) {
   return { run, skipped };
 }
 
-// ---- what to check ---------------------------------------------------------------------------------------------------
-
 /** Documents and images: a change of only these cannot fail a type check or a test. */
 export function isRelevant(path) {
   return !/\.(md|png|jpe?g|gif|webp|ico|icns|svg|pdf)$|(^|\/)(LICENSE|\.gitignore)$/i.test(path);
@@ -275,8 +271,6 @@ export function changedFiles(ref, remote, git) {
   return split(git(['ls-tree', '-r', '--name-only', '-z', ref.localSha]) ?? '');
 }
 
-// ---- environment -----------------------------------------------------------------------------------------------------
-
 // git's variables that point at a repository (git rev-parse --local-env-vars), and what an outer `npx` leaves behind
 const GIT_VARS = [
   'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_CONFIG', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT', 'GIT_OBJECT_DIRECTORY',
@@ -299,8 +293,6 @@ export function cleanEnv(env) {
   }
   return out;
 }
-
-// ---- running ---------------------------------------------------------------------------------------------------------
 
 /** Runs a script as CI does (`sh -e`; the system's shell where there is no sh). Resolves to { ok, output }. */
 function runScript(script, cwd, env) {
