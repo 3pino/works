@@ -30,7 +30,7 @@ lock app/src-tauri
 ```
 
 ```sh
-npx --yes -p github:3pino/works#v0.29.8 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
+npx --yes -p github:3pino/works#v0.29.9 release-version bump 0.3.0   # すべてのファイルを 0.3.0 にして、Cargo.lock も更新する
 git commit -am "v0.3.0" && git push
 git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここから release.yml が動く
 ```
@@ -53,7 +53,7 @@ git tag -a v0.3.0 -m "..." && git push origin v0.3.0                  # ここ�
 
 ```sh
 git switch -c release/vX.Y.Z vX.Y.Z-beta.N
-npx --yes -p github:3pino/works#v0.29.8 release-version bump X.Y.Z
+npx --yes -p github:3pino/works#v0.29.9 release-version bump X.Y.Z
 ```
 
 あとは「版を上げる」と同じ。固定がそのベータ版と同じなら、新しいタグが出ていても `check-pins` は警告になる（[conventions.md](conventions.md) の「依存の版」）。
@@ -93,7 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: create
-        uses: 3pino/works/.github/actions/release-create@v0.29.8
+        uses: 3pino/works/.github/actions/release-create@v0.29.9
         with:
           app: fixplor
 
@@ -106,7 +106,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: 3pino/works/.github/actions/tauri-build@v0.29.8
+      - uses: 3pino/works/.github/actions/tauri-build@v0.29.9
         with:
           job: desktop-release
           app: fixplor
@@ -120,7 +120,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - uses: 3pino/works/.github/actions/tauri-build@v0.29.8
+      - uses: 3pino/works/.github/actions/tauri-build@v0.29.9
         with:
           job: android-release
           app: fixplor
@@ -134,7 +134,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
     steps:
-      - uses: 3pino/works/.github/actions/release-publish@v0.29.8
+      - uses: 3pino/works/.github/actions/release-publish@v0.29.9
         with:
           app: fixplor
           version: ${{ needs.create-release.outputs.version }}
@@ -154,7 +154,7 @@ jobs:
 デスクトップの配布物が無いアプリ（Widfull は Android のみ）と、Tauri ではないもの（pino-works-server）は、`latest-json: false` にする。`release-create` を使わずに下書きを作ったときは、その ID を `release-id` に渡す（下書きはタグで検索できないことがあるため）。
 
 ```yaml
-      - uses: 3pino/works/.github/actions/release-publish@v0.29.8
+      - uses: 3pino/works/.github/actions/release-publish@v0.29.9
         with:
           app: widfull
           version: ${{ needs.create-release.outputs.version }}
