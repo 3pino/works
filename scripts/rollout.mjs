@@ -336,7 +336,7 @@ export class Rollout {
       }
     }
     let icons = app ? outdatedIcons(r.dir, { app, icons: data.icons }) : null;
-    // some apps draw more from ui-kit-web's logos (Kakiume's input modes)
+    // an app may draw more icons than its icon.svg from ui-kit-web's `<id>-logo…` entries
     const ui = pins.find((p) => p.repo === '3pino/ui-kit-web');
     if (app && !icons && ui && !predicted[ui.repo]) {
       const clone = this.repos.get(ui.repo);
