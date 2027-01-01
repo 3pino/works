@@ -1,6 +1,6 @@
 # テーマの作り方
 
-最終更新: v0.29.3
+最終更新: v0.29.9
 
 CSS ファイル 1 つで、アプリの色、フォント、文字の大きさ、余白、角の丸みなどを変えます。JS は使いません。対応するのは、Disnans・Fixplor・Hastrok・Kakiume・Offsave・Pinohub・Widfull です。Kakiume は、設定ツールの画面と入力中の候補窓です（候補窓には一部の値を使います。[Kakiume の説明](https://github.com/3pino/kakiume/blob/master/docs/tool.md#候補窓のテーマ)）。Widfull はロック画面を除きます。
 
@@ -13,6 +13,10 @@ CSS ファイル 1 つで、アプリの色、フォント、文字の大きさ�
 - 自分のデバイスの間でそろえるには、デバイスごとに Pinohub Sync の「アプリの設定」を開始します。
 - Android では、選択と並べ替えのみできます。Android 11 以降で、Pinohub に「すべてのファイルへのアクセス」が必要です。
 - 見た目が壊れた場合は、そのテーマのスイッチを切ります。設定の画面が見えない場合は、ファイルを修正するか削除します。
+
+## AI に作らせる
+
+PC で、AI に「`3pino-works theme guide` を読んで」と伝えます。作る・オンにする・誤りを調べる・画面を撮る手順があります。Pinohub が必要です。Kakiume の候補窓は `kakiume-dict guide` です。
 
 ## 書き方
 

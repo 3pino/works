@@ -22,3 +22,11 @@ jobs:
       - run: node scripts/check-docs.mjs
       - run: node scripts/check-typos.mjs
       - run: node scripts/check-pins.mjs
+      # The variables which docs/themes.md names are in design-system (--chat-* are Disnans's own)
+      - run: |
+          curl -fsSL https://raw.githubusercontent.com/3pino/design-system/master/src/tokens.css -o "$RUNNER_TEMP/tokens.css"
+          missing=0
+          for name in $(grep -oE -- '--[a-z][a-z0-9-]*' docs/themes.md | sort -u | grep -v '^--chat-'); do
+            grep -qE -- "^\s*$name:" "$RUNNER_TEMP/tokens.css" || { echo "docs/themes.md: $name is not in tokens.css"; missing=1; }
+          done
+          exit "$missing"
