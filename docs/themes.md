@@ -14,6 +14,10 @@ CSS ファイル 1 つで、アプリの色、フォント、文字の大きさ�
 - Android では、選択と並べ替えのみできます。Android 11 以降で、Pinohub に「すべてのファイルへのアクセス」が必要です。
 - 見た目が壊れた場合は、そのテーマのスイッチを切ります。設定の画面が見えない場合は、ファイルを修正するか削除します。
 
+## AI に作らせる
+
+PC で、AI に「`3pino-works theme guide` を読んで」と伝えます。作る・オンにする・誤りを調べる・画面を撮る手順があります。Pinohub が必要です。Kakiume の候補窓は `kakiume-dict guide` です。
+
 ## 書き方
 
 アプリの色と大きさは、[`@3pino/design-system`](https://github.com/3pino/design-system/blob/master/src/tokens.css) の CSS 変数で決まります。テーマでは、この変数を上書きします。
