@@ -1,8 +1,8 @@
 # テーマの作り方
 
-最終更新: v0.29.3
+最終更新: v0.29.9
 
-CSS ファイル 1 つで、アプリの色、フォント、文字の大きさ、余白、角の丸みなどを変えます。JS は使いません。対応するのは、Disnans・Fixplor・Hastrok・Kakiume・Offsave・Pinohub・Widfull です。Kakiume は、設定ツールの画面と入力中の候補窓です（候補窓には一部の値を使います。[Kakiume の説明](https://github.com/3pino/kakiume/blob/master/docs/tool.md#候補窓のテーマ)）。Widfull はロック画面を除きます。
+CSS ファイル 1 つで、アプリの色、フォント、文字の大きさ、余白、角の丸みなどを変えます。JS は使いません。対応するのは、Disnans・Fixplor・Hastrok・Kakiume・Offsave・Pinohub・Widfull です。Kakiume は、設定ツールの画面と入力中の候補ウィンドウです（候補ウィンドウには一部の値を使います。[Kakiume の説明](https://github.com/3pino/kakiume/blob/master/docs/tool.md#候補ウィンドウのテーマ)）。Widfull はロック画面を除きます。
 
 ## 使い方
 
@@ -28,6 +28,14 @@ CSS ファイル 1 つで、アプリの色、フォント、文字の大きさ�
 ```
 
 アプリごとに変える場合は、`:root[data-app='disnans']` のように、アプリの名前を付けます。
+
+画面の一部だけを変える場合は、`[data-part='名前']` を続けます。指定できるのは、Kakiume の候補ウィンドウです。
+
+```css
+:root[data-app='kakiume'] [data-part='candidate-window'] {
+  --accent: light-dark(#555555, #bbbbbb);
+}
+```
 
 フォント・余白・角の丸みのみのテーマも作れます。
 
