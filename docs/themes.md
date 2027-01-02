@@ -16,7 +16,7 @@ CSS ファイル 1 つで、アプリの色、フォント、文字の大きさ�
 
 ## AI に作らせる
 
-PC で、AI に「`3pino-works theme guide` を読んで」と伝えます。作る・オンにする・誤りを調べる・画面を撮る手順があります。Pinohub が必要です。Kakiume の候補窓は `kakiume-dict guide` です。
+PC で、AI に「`3pino-works theme guide` を読んで」と伝えます。作る・オンにする・誤りを調べる・画面を撮る手順があります。Pinohub が必要です。Kakiume の候補窓は `3pino-works kakiume guide` です。
 
 ## 書き方
 
